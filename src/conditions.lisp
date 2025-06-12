@@ -1,0 +1,43 @@
+(defpackage #:smithy/conditions
+  (:use #:cl)
+  (:export #:smithy-warning
+           #:unknown-enum
+           #:unknown-union
+           #:list-member-type-error))
+(in-package #:smithy/conditions)
+
+(define-condition smithy-warning (warning) ())
+(define-condition smithy-error (error) ())
+
+(define-condition unknown-enum (smithy-warning)
+  ((enum-name :initarg :enum-name)
+   (value :initarg :value))
+  (:report (lambda (condition stream)
+             (with-slots (enum-name value) condition
+               (format stream "Unknown enum value in ~A: ~S"
+                       enum-name
+                       value)))))
+
+(define-condition unknown-union (smithy-warning)
+  ((union-name :initarg :union-name)
+   (key :initarg :key)
+   (value :initarg :value))
+  (:report (lambda (condition stream)
+             (with-slots (union-name key value) condition
+               (format stream "Unknown union value for ~S: Key=~S, Value=~S"
+                       union-name
+                       key
+                       value)))))
+
+(define-condition list-member-type-error (smithy-error)
+  ((list-type :initarg :list-type)
+   (value :initarg :value)
+   (expected-type :initarg :expected-type)
+   (actual-type :initarg :actual-type))
+  (:report (lambda (condition stream)
+             (with-slots (list-type value expected-type actual-type) condition
+               (format stream "The member of ~A must be ~A, but got ~A: ~S"
+                       list-type
+                       expected-type
+                       actual-type
+                       value)))))
