@@ -1,15 +1,16 @@
 (defpackage #:smithy/conditions
   (:use #:cl)
   (:export #:smithy-warning
-           #:unknown-enum
+           #:unknown-enum-value
            #:unknown-union
+           #:enum-mixins-type-mismatch
            #:list-member-type-error))
 (in-package #:smithy/conditions)
 
 (define-condition smithy-warning (warning) ())
 (define-condition smithy-error (error) ())
 
-(define-condition unknown-enum (smithy-warning)
+(define-condition unknown-enum-value (smithy-warning)
   ((enum-name :initarg :enum-name)
    (value :initarg :value))
   (:report (lambda (condition stream)
@@ -28,6 +29,15 @@
                        union-name
                        key
                        value)))))
+
+(define-condition enum-mixins-type-mismatch (smithy-error)
+  ((enum-name :initarg :enum-name)
+   (mixins :initarg :mixins))
+  (:report (lambda (condition stream)
+             (with-slots (enum-name mixins) condition
+               (format stream "Type of enum ~S is mismatched with ~S"
+                       enum-name
+                       mixins)))))
 
 (define-condition list-member-type-error (smithy-error)
   ((list-type :initarg :list-type)

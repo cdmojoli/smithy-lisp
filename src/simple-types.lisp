@@ -26,7 +26,8 @@
            #:double
            #:unit
            #:unknown
-           #:defenum))
+           #:define-enum
+           #:define-int-enum))
 (in-package #:smithy/simple-types)
 
 (deftype blob ()
@@ -56,41 +57,58 @@
           'unknown
           (unknown-value unknown)))
 
-(defmacro define-string-enum (name value &rest more-values)
-  (let ((values (cons value more-values)))
-    `(progn
-       (deftype ,name () '(member ,@values))
-       (defun ,(symbolicate :parse- name) (value)
-         (check-type value string)
-         (cond
-           ,@(loop for val in values
-                   collect `((string= value ,(string-downcase val)) ,val))
-           (t
-            (warn 'unknown-enum
-                  :enum-name ',name
-                  :value value)
-            (unknown value))))
-       ',name)))
+(defgeneric enum-type (enum-name))
 
-(defmacro define-int-enum (name value &rest more-values)
-  (let ((len (1+ (length more-values))))
-    `(progn
-       (deftype ,name () '(cl:integer 0 ,(1- len)))
-       (defun ,(symbolicate :parse- name) (value)
-         (check-type value (cl:integer 0))
-         (if (typep value ',name)
-             (aref ,(make-array len :initial-contents (cons value more-values))
-                   value)
-             (progn
-               (warn 'unknown-enum
-                     :enum-name ',name
-                     :value value)
-               nil)))
-       ',name)))
+(defun check-enum-mixin-types (name enum-type mixins)
+  (when mixins
+    (let ((mixin-enum-types (mapcar #'enum-type mixins)))
+      (unless (apply #'eq enum-type mixin-enum-types)
+        (error 'enum-mixins-type-mismatch
+               :enum-name name
+               :mixins mixins)))))
 
-(defmacro defenum (name-and-options value &rest more-values)
-  (destructuring-bind (name &key (type 'string))
-      (ensure-cons name-and-options)
-    (ecase type
-      (string `(define-string-enum ,name ,value ,@more-values))
-      (cl:integer `(define-int-enum ,name ,value ,@more-values)))))
+(defmacro define-enum (name (&rest mixins) &rest values)
+  (check-enum-mixin-types name 'string mixins)
+  `(progn
+     (deftype ,name () '(or (member ,@values) ,@mixins))
+     (defun ,(symbolicate name :-value) (value)
+       (case value
+         ,@(mapcar (lambda (val)
+                     `(,val ,(string-downcase val)))
+            values)
+         (otherwise
+          (or ,@(mapcar (lambda (mixin)
+                          `(,(symbolicate mixin :-value) value))
+                        mixins)))))
+     (defun ,name (value)
+       (or (,(symbolicate name :-value) value)
+           (progn
+             (warn 'unknown-enum-value
+                   :enum-name ',name
+                   :value value)
+             (unknown value))))
+     (defmethod enum-type ((enum (eql ',name))) 'string)
+     ',name))
+
+(defmacro define-int-enum (name (&rest mixins) &rest value-ints)
+  (check-enum-mixin-types name 'integer mixins)
+  `(progn
+     (deftype ,name ()
+       '(or (member ,@(mapcar #'second value-ints))
+            ,@mixins))
+     (defun ,(symbolicate name :-value) (value)
+       (case value
+         ,@value-ints
+         (otherwise
+          (or ,@(mapcar (lambda (mixin)
+                          `(,(symbolicate mixin :-value) value))
+                        mixins)))))
+     (defun ,name (value)
+       (or (,(symbolicate name :-value) value)
+           (progn
+             (warn 'unknown-enum-value
+                   :enum-name ',name
+                   :value value)
+             (unknown value))))
+     (defmethod enum-type ((enum (eql ',name))) 'integer)
+     ',name))

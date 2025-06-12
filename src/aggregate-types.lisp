@@ -11,7 +11,7 @@
    (#:c #:smithy/conditions))
   (:export #:define-list
            #:define-map
-           #:define-structure
+           #:define-struct
            #:define-union))
 (in-package #:smithy/aggregate-types)
 
@@ -85,9 +85,14 @@
 (defclass smithy-structure ()
   ())
 
+(defgeneric validate-structure-members-with-class (class object)
+  (:method (class object)
+    (declare (ignore class object))
+    t))
+
 (defgeneric validate-structure-members (structure)
   (:method ((structure smithy-structure))
-    t))
+    (validate-structure-members-with-class (type-of structure) structure)))
 
 (defclass smithy-structure-member-slot (c2mop:standard-direct-slot-definition)
   ((data-type :initarg :data-type)
@@ -114,23 +119,23 @@
   (declare (ignore initargs))
   'smithy-structure-member-slot)
 
-(defmethod initialize-instance :after ((structure-class smithy-structure-metaclass) &rest initargs)
+(defmethod initialize-instance :around ((structure-class smithy-structure-metaclass) &rest initargs &key direct-superclasses &allow-other-keys)
   (declare (ignore initargs))
-  (let* ((member-slots (c2mop:class-direct-slots structure-class)))
-    (let ((generic-function
-            (ensure-generic-function 'validate-structure-members
-                                     :lambda-list '(structure))))
-      (add-method
-       generic-function
-       (make-instance 'standard-method
-                      :lambda-list '(structure)
-                      :qualifiers '()
-                      :specializers (list structure-class)
-                      :function
-                      (lambda (structure &rest ignore)
-                        (declare (ignore ignore))
-                        (when (consp structure)
-                          (setf structure (first structure)))
+  (let* ((structure-class (call-next-method))
+         (member-slots (c2mop:class-direct-slots structure-class))
+         (generic-function
+            (ensure-generic-function 'validate-structure-members-with-class
+                                     :lambda-list '(class structure))))
+    (add-method
+     generic-function
+     (make-instance 'standard-method
+                    :lambda-list '(class structure)
+                    :qualifiers '()
+                    :specializers (list (c2mop:intern-eql-specializer (class-name structure-class)) structure-class)
+                    :function
+                    (lambda (args &rest ignore)
+                      (declare (ignore ignore))
+                      (let ((structure (second args)))
                         (loop for slot in member-slots
                               for slot-name = (c2mop:slot-definition-name slot)
                               do (validate-with-slot
@@ -138,12 +143,15 @@
                                   (and (slot-boundp structure slot-name)
                                        (slot-value structure slot-name))
                                   (slot-boundp structure slot-name)))
-                        t))))))
+                        (loop for super in direct-superclasses
+                              do (validate-structure-members-with-class (class-name super) structure)))
+                      t)))
+    structure-class))
 
-(defmacro define-struct (name &rest members)
+(defmacro define-struct (name (&rest mixins) &rest members)
   (let ((no-default '#:no-default))
     `(progn
-       (defclass ,name (smithy-structure)
+       (defclass ,name (,@mixins smithy-structure)
          (,@(loop for (name . keys) in members
                   collect
                   (destructuring-bind (&rest args &key type initarg &allow-other-keys)
@@ -176,24 +184,27 @@
             (type-of union)
             key value)))
 
-(defmacro define-union (name &rest members)
+(defmacro define-union (name (&rest mixins) &rest members)
   `(progn
-     (defclass ,name (smithy-union) ())
-     (defmethod initialize-instance ((union ,name) &rest initargs
-                                     &key key value &allow-other-keys)
-       (apply #'call-next-method union
-              :value
-              (cond
-                ,@(loop for (name type) in members
-                        collect `((eq key ,(make-keyword name))
-                                  (check-type value ,type)
-                                  value))
-                (t
-                 (warn 'c:unknown-union
-                       :union-name ',name
-                       :key key
-                       :value value)
-                 (type:unknown value)))
-              initargs))
-     (defun ,name (key &optional value)
-       (make-instance ',name :key key :value value))))
+     (defclass ,name (,@mixins smithy-union) ())
+     (defun ,(symbolicate name :-value) (key value)
+       (declare (ignorable key value))
+       (cond
+         ,@(loop for (name type) in members
+                 collect `((eq key ,(make-keyword name))
+                           (check-type value ,type)
+                           value))))
+     (defun ,name (key value)
+       (make-instance ',name
+                      :key key
+                      :value
+                      (or (,(symbolicate name :-value) key value)
+                          ,@(mapcar (lambda (mixin)
+                                      `(,(symbolicate mixin :-value) key value))
+                                    mixins)
+                          (progn
+                            (warn 'c:unknown-union
+                                  :union-name ',name
+                                  :key key
+                                  :value value)
+                            (type:unknown value)))))))
