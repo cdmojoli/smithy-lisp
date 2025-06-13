@@ -4,7 +4,9 @@
            #:unknown-enum-value
            #:unknown-union
            #:enum-mixins-type-mismatch
-           #:list-member-type-error))
+           #:list-member-type-error
+           #:structure-member-type-error
+           #:structure-member-missing))
 (in-package #:smithy/conditions)
 
 (define-condition smithy-warning (warning) ())
@@ -51,3 +53,27 @@
                        expected-type
                        actual-type
                        value)))))
+
+(define-condition structure-member-type-error (smithy-error)
+  ((structure-name :initarg :structure-name)
+   (member-name :initarg :member-name)
+   (value :initarg :value)
+   (expected-type :initarg :expected-type)
+   (actual-type :initarg :actual-type))
+  (:report (lambda (condition stream)
+             (with-slots (structure-name member-name value expected-type actual-type) condition
+               (format stream "The ~S in ~S must be ~A, but got ~A: ~S"
+                       member-name
+                       structure-name
+                       expected-type
+                       actual-type
+                       value)))))
+
+(define-condition structure-member-missing (smithy-error)
+  ((structure-name :initarg :structure-name)
+   (member-name :initarg :member-name))
+  (:report (lambda (condition stream)
+             (with-slots (structure-name member-name) condition
+               (format stream "The ~S of ~S is missing"
+                       member-name
+                       structure-name)))))

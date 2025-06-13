@@ -1,17 +1,20 @@
 (uiop:define-package #:smithy/aggregate-types
   (:use #:cl)
+  (:shadow #:union)
   (:import-from #:closer-mop)
   (:import-from #:alexandria
                 #:symbolicate
                 #:make-keyword
                 #:remove-from-plist
-                #:mappend)
+                #:mappend
+                #:ensure-list)
   (:local-nicknames
    (#:type #:smithy/simple-types)
    (#:c #:smithy/conditions))
   (:export #:define-list
            #:define-map
-           #:define-struct
+           #:define-structure
+           #:union
            #:define-union))
 (in-package #:smithy/aggregate-types)
 
@@ -19,7 +22,7 @@
   ((values :initarg :values)))
 
 (defmethod print-object ((smithy-list smithy-list) stream)
-  (format stream "(~S ~{~S~^ ~})"
+  (format stream "(~S~{ ~S~})"
           (class-name (class-of smithy-list))
           (slot-value smithy-list 'values)))
 
@@ -85,32 +88,74 @@
 (defclass smithy-structure ()
   ())
 
-(defgeneric validate-structure-members-with-class (class object)
-  (:method (class object)
-    (declare (ignore class object))
-    t))
-
 (defgeneric validate-structure-members (structure)
   (:method ((structure smithy-structure))
-    (validate-structure-members-with-class (type-of structure) structure)))
-
-(defclass smithy-structure-member-slot (c2mop:standard-direct-slot-definition)
-  ((data-type :initarg :data-type)
-   (required :initarg :required
-             :initform nil)))
-
-(defgeneric validate-with-slot (slot value boundp)
-  (:method ((slot smithy-structure-member-slot) value boundp)
-    (with-slots (data-type required) slot
-      (when (and (not boundp)
-                 required)
-        (error "required"))
-      (when (and boundp
-                 (not (typep value data-type)))
-        (error "type mismatch")))
+    (dolist (member (structure-members (class-of structure)))
+      (let ((member-name (c2mop:slot-definition-name member)))
+        (multiple-value-bind (ok value set-default)
+            (validate-with-member (class-name (class-of structure))
+                                  member
+                                  (and (slot-boundp structure member-name)
+                                       (slot-value structure member-name))
+                                  (slot-boundp structure member-name))
+          (when (and ok set-default)
+            (setf (slot-value structure member-name) value)))))
     t))
 
+(defclass smithy-structure-member-slot (c2mop:standard-direct-slot-definition)
+  ((data-type :initarg :data-type
+              :reader structure-member-type)
+   (default :initarg :default
+            :reader structure-member-default)
+   (required :initarg :required
+             :initform nil
+             :reader structure-member-required-p)))
+
+(defgeneric validate-with-member (structure-name member value boundp)
+  (:method (structure-name (member smithy-structure-member-slot) value boundp)
+    (with-slots (data-type required) member
+      (block skip
+        (let* (set-default
+               (value
+                 (cond
+                   ((not boundp)
+                    (cond
+                      ((slot-boundp member 'default)
+                       (setf set-default t)
+                       (slot-value member 'default))
+                      (required
+                       (error 'c:structure-member-missing
+                              :structure-name structure-name
+                              :member-name (c2mop:slot-definition-name member)))
+                      (t
+                       ;; Not bound, not required, and no default -- Skip
+                       (return-from skip t))))
+                   (t
+                    value))))
+          (unless (typep value data-type)
+            (error 'c:structure-member-type-error
+                   :structure-name structure-name
+                   :member-name (c2mop:slot-definition-name member)
+                   :value value
+                   :expected-type data-type
+                   :actual-type (type-of value)))
+          (values t value set-default))))))
+
 (defclass smithy-structure-metaclass (c2mop:standard-class) ())
+
+(defgeneric structure-direct-members (class)
+  (:method ((class (eql (find-class 'smithy-structure))))
+    nil)
+  (:method ((class smithy-structure-metaclass))
+    (c2mop:class-direct-slots class)))
+
+(defgeneric structure-members (class)
+  (:method (class)
+    nil)
+  (:method ((class smithy-structure-metaclass))
+    (append (mappend #'structure-members
+                     (c2mop:class-direct-superclasses class))
+            (ensure-list (structure-direct-members class)))))
 
 (defmethod c2mop:validate-superclass ((class smithy-structure-metaclass) (superclass c2mop:standard-class))
   t)
@@ -119,66 +164,29 @@
   (declare (ignore initargs))
   'smithy-structure-member-slot)
 
-(defmethod initialize-instance :around ((structure-class smithy-structure-metaclass) &rest initargs &key direct-superclasses &allow-other-keys)
-  (declare (ignore initargs))
-  (let* ((structure-class (call-next-method))
-         (member-slots (c2mop:class-direct-slots structure-class))
-         (generic-function
-            (ensure-generic-function 'validate-structure-members-with-class
-                                     :lambda-list '(class structure))))
-    (add-method
-     generic-function
-     (make-instance 'standard-method
-                    :lambda-list '(class structure)
-                    :qualifiers '()
-                    :specializers (list (c2mop:intern-eql-specializer (class-name structure-class)) structure-class)
-                    :function
-                    (lambda (args &rest ignore)
-                      (declare (ignore ignore))
-                      (let ((structure (second args)))
-                        (loop for slot in member-slots
-                              for slot-name = (c2mop:slot-definition-name slot)
-                              do (validate-with-slot
-                                  slot
-                                  (and (slot-boundp structure slot-name)
-                                       (slot-value structure slot-name))
-                                  (slot-boundp structure slot-name)))
-                        (loop for super in direct-superclasses
-                              do (validate-structure-members-with-class (class-name super) structure)))
-                      t)))
-    structure-class))
+(defmacro define-structure (name (&rest mixins) &rest members)
+  `(progn
+     (defclass ,name (,@mixins smithy-structure)
+       (,@(loop for (name . keys) in members
+                collect
+                (destructuring-bind (&rest args &key type initarg &allow-other-keys)
+                    keys
+                  (list* name
+                         :data-type type
+                         :initarg (or initarg
+                                      (make-keyword name))
+                         (remove-from-plist args :type)))))
+       (:metaclass smithy-structure-metaclass))
+     (defmethod initialize-instance :after ((structure ,name) &rest initargs)
+       (declare (ignore initargs))
+       (validate-structure-members structure))
+     ',name))
 
-(defmacro define-struct (name (&rest mixins) &rest members)
-  (let ((no-default '#:no-default))
-    `(progn
-       (defclass ,name (,@mixins smithy-structure)
-         (,@(loop for (name . keys) in members
-                  collect
-                  (destructuring-bind (&rest args &key type initarg &allow-other-keys)
-                      keys
-                    (list* name
-                           :data-type type
-                           :initarg (or initarg
-                                        (make-keyword name))
-                           (remove-from-plist args :default)))))
-         (:metaclass smithy-structure-metaclass)
-         (:default-initargs
-          ,@(mappend (lambda (member)
-                       (let ((default (getf (cdr member) :default no-default)))
-                         (if (eq default no-default)
-                             nil
-                             (list (make-keyword (car member)) default))))
-                     members)))
-       (defmethod initialize-instance :after ((structure ,name) &rest initargs)
-         (declare (ignore initargs))
-         (validate-structure-members structure))
-       ',name)))
-
-(defclass smithy-union ()
+(defclass union ()
   ((key :initarg :key)
    (value :initarg :value)))
 
-(defmethod print-object ((union smithy-union) stream)
+(defmethod print-object ((union union) stream)
   (with-slots (key value) union
     (format stream "(~S ~S ~S)"
             (type-of union)
@@ -186,7 +194,7 @@
 
 (defmacro define-union (name (&rest mixins) &rest members)
   `(progn
-     (defclass ,name (,@mixins smithy-union) ())
+     (defclass ,name (,@mixins union) ())
      (defun ,(symbolicate name :-value) (key value)
        (declare (ignorable key value))
        (cond
