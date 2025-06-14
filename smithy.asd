@@ -8,9 +8,22 @@
   :pathname "src"
   :serial t
   :components
-  ((:file "conditions")
-   (:file "simple-types")
-   (:file "aggregate-types")
+  ((:module "traits-subpackages"
+    :pathname "traits"
+    :components
+    ((:file "base")
+     (:file "constraint")
+     (:file "type-refinement")
+     (:file "documentation")
+     (:file "behavior")))
+   (:file "traits")
+   (:module "shapes-subpackages"
+    :pathname "shapes"
+    :components
+    ((:file "base")
+     (:file "primitive-types")
+     (:file "collection-types")
+     (:file "aggregative-types")))
    (:file "shapes")
    (:file "main"))
   :in-order-to ((test-op (test-op "smithy/tests"))))
@@ -21,5 +34,5 @@
   :pathname "tests"
   :serial t
   :components
-  ((:file "simple-types"))
+  ()
   :perform (test-op (op c) (symbol-call :rove :run c)))
