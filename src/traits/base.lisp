@@ -7,10 +7,11 @@
                 #:ensure-car
                 #:with-gensyms)
   (:export #:trait
+           #:trait-name
            #:define-trait
            #:define-simple-trait
-           #:set-trait
-           #:compile-trait
+           #:find-trait
+           #:read-trait-value
            #:define-type-converter))
 (in-package #:smithy/traits/base)
 
@@ -26,11 +27,12 @@
 
 (defvar *type-converters* (make-hash-table :test 'eq))
 
-(defun always-true () t)
+(defun not-null (v)
+  (not (null v)))
 
 (defun type-converter (type)
   (cond
-    ((eq type 'boolean) 'always-true)
+    ((eq type 'boolean) 'not-null)
     ((or (eq type 'string)
          (eq type 't)
          (eq type 'list)
@@ -42,7 +44,7 @@
 
 (defmacro define-type-converter (type lambda-list &body body)
   (with-gensyms (args)
-    `(progn
+    `(eval-when (:compile-toplevel :load-toplevel :execute)
        ,(if lambda-list
             `(defun ,type ,lambda-list ,@body)
             `(defun ,type (&rest ,args)
@@ -92,21 +94,15 @@
          (getf (gethash class-name *class-traits*) ',fn))
        ',fn)))
 
-(defun set-trait (class-name trait-name value)
-  (check-type class-name symbol)
+(defun find-trait (trait-name)
   (check-type trait-name string)
-  (let ((trait (or (gethash trait-name *traits*)
-                   (error "Undefined trait: ~A" trait-name))))
-    (setf (getf (gethash class-name *class-traits*)
-                (trait-name trait))
-          (funcall (trait-converter trait) value))))
+  (gethash trait-name *traits*))
 
-(defun compile-trait (class-name trait-name object)
-  (check-type class-name symbol)
-  (check-type trait-name string)
-  (check-type object hash-table)
-  `(set-trait ',class-name
-              ,trait-name
-              ,(funcall (trait-converter (or (gethash trait-name *traits*)
-                                             (error "Undefined trait: ~A" trait-name)))
-                        object)))
+(defun read-trait-value (trait object)
+  (check-type trait (or trait string))
+  (let ((trait (if (stringp trait)
+                   (or (find-trait trait)
+                       (error "Undefined trait: ~A" trait))
+                   trait)))
+    (values (funcall (slot-value trait 'converter) object)
+            trait)))

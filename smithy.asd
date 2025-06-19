@@ -1,14 +1,14 @@
 (defsystem "smithy"
-  :depends-on ("local-time"
-               "alexandria"
+  :depends-on ("alexandria"
                "closer-mop"
-               "cl-ppcre"
                "split-sequence"
-               "kebab")
+               "kebab"
+               "yason")
   :pathname "src"
   :serial t
   :components
-  ((:module "traits-subpackages"
+  ((:file "utils")
+   (:module "traits-subpackages"
     :pathname "traits"
     :components
     ((:file "base")
@@ -23,8 +23,11 @@
     ((:file "base")
      (:file "primitive-types")
      (:file "collection-types")
-     (:file "aggregative-types")))
+     (:file "aggregate-types")
+     (:file "operation")
+     (:file "service")))
    (:file "shapes")
+   (:file "spec")
    (:file "main"))
   :in-order-to ((test-op (test-op "smithy/tests"))))
 

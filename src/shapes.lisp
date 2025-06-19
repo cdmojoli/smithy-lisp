@@ -2,4 +2,6 @@
   (:use-reexport #:smithy/shapes/base
                  #:smithy/shapes/primitive-types
                  #:smithy/shapes/collection-types
-                 #:smithy/shapes/aggregative-types))
+                 #:smithy/shapes/aggregate-types
+                 #:smithy/shapes/operation
+                 #:smithy/shapes/service))
