@@ -1,6 +1,7 @@
 (defpackage #:smithy/shapes/base
   (:use #:cl)
   (:export #:shape
+           #:shape-lisp-type
            #:traits
            #:reference
            #:reference-target
@@ -13,7 +14,10 @@
 (defclass shape ()
   ((traits :initarg :traits
            :initform '()
-           :accessor traits)))
+           :accessor traits)
+   (lisp-type :initarg :lisp-type
+              :initform nil
+              :reader shape-lisp-type)))
 
 (defvar unit 'unit)
 

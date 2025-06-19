@@ -144,11 +144,13 @@
 (defun shape-id->type (shape-id)
   (multiple-value-bind (shape-name namespace)
       (util:parse-shape-id shape-id)
-    (cond
-      ((assoc shape-name *spec* :test 'equal)
-       (util:shape-name->symbol shape-name))
-      ((equal namespace "smithy.api")
-       (let ((shape-class-name (cdr (assoc shape-name *shape-type-map* :test 'equal))))
-         (or (and shape-class-name
-                  (shape:primitive-type-lisp-type (find-class shape-class-name)))
-             (error "Unsupported shape-id: ~S" shape-id)))))))
+    (let ((shape (second (assoc shape-id *spec* :test 'equal))))
+      (cond
+        (shape
+         (or (shape:shape-lisp-type shape)
+             (util:shape-name->symbol shape-name)))
+        ((equal namespace "smithy.api")
+         (let ((shape-class-name (cdr (assoc shape-name *shape-type-map* :test 'equal))))
+           (or (and shape-class-name
+                    (shape:shape-lisp-type (find-class shape-class-name)))
+               (error "Unsupported shape-id: ~S" shape-id))))))))

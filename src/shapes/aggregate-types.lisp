@@ -24,7 +24,8 @@
            :initform '()
            :accessor mixins)))
 
-(defclass enum (aggregate-type) ())
+(defclass enum (aggregate-type) ()
+  (:default-initargs :lisp-type 'cl:keyword))
 (defclass string-enum (enum) ())
 (defclass int-enum (enum) ())
 

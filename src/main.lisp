@@ -3,7 +3,12 @@
   (:import-from #:alexandria
                 #:mappend)
   (:import-from #:yason)
-  (:export #:aws-models))
+  (:local-nicknames
+   (#:spec #:smithy/spec)
+   (#:codegen #:smithy/codegen))
+  (:export #:aws-models
+           #:read-aws-model
+           #:codegen))
 (in-package #:smithy)
 
 (defun aws-models (&optional service)
@@ -26,4 +31,11 @@
 (defun read-aws-model (json-file)
   (check-type json-file pathname)
   (assert (uiop:file-exists-p json-file))
-  (json-parse json-file))
+  (spec:read-spec (json-parse json-file)))
+
+(defun codegen (spec)
+  (let ((spec:*spec* spec))
+    (mapc #'(lambda (shape-spec)
+              (prin1 (codegen:codegen-shape (first shape-spec) (second shape-spec)))
+              (fresh-line))
+          spec)))

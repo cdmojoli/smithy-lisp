@@ -12,7 +12,8 @@
            #:map-value))
 (in-package #:smithy/shapes/collection-types)
 
-(defclass collection-type (base:shape) ())
+(defclass collection-type (base:shape) ()
+  (:default-initargs :lisp-type 'cl:list))
 
 (defclass list (collection-type)
   ((member :type base:reference

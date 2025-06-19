@@ -28,6 +28,8 @@
      (:file "service")))
    (:file "shapes")
    (:file "spec")
+   (:file "sdk")
+   (:file "codegen")
    (:file "main"))
   :in-order-to ((test-op (test-op "smithy/tests"))))
 

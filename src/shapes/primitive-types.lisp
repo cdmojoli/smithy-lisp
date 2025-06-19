@@ -20,13 +20,10 @@
            #:long
            #:float
            #:double
-           #:big-decimal
-           #:primitive-type-lisp-type))
+           #:big-decimal))
 (in-package #:smithy/shapes/primitive-types)
 
-(defclass primitive-type (base:shape)
-  ((lisp-type :initarg :lisp-type
-              :reader primitive-type-lisp-type)))
+(defclass primitive-type (base:shape) ())
 
 (defclass string (primitive-type) ()
   (:default-initargs :lisp-type 'cl:string))
