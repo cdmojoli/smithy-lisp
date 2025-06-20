@@ -18,11 +18,12 @@
   content)
 
 (trait:define-type-converter error-example (object)
-  (make-error-example
-   :shape-id (gethash "shapeId" object)
-   :content (gethash "content" object)))
+  (when object
+    (make-error-example
+     :shape-id (gethash "shapeId" object)
+     :content (gethash "content" object))))
 
-(trait:define-trait (example "examples" documentation-trait)
+(trait:define-trait (example "examples" documentation-trait t)
   (title "title" string)
   (documentation "documentation" string)
   (input "input" t)

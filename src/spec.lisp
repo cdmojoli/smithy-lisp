@@ -55,7 +55,8 @@
           ((eq symb 'shape:aggregate-type-member))
           ((eq symb 'shape:string-enum)
            (push (cons "enum" symb) shape-classes))
-          ((c2mop:class-direct-subclasses (find-class symb)))
+          ((and (not (eq symb 'shape:service))
+                (c2mop:class-direct-subclasses (find-class symb))))
           (t
            (push (cons (kebab:to-camel-case (symbol-name symb)) symb)
                  shape-classes)))))))
@@ -67,71 +68,70 @@
     (unless shape-class
       (warn "Unsupported shape type: ~A" type)
       (return-from read-shape))
-    (cond
-      ((subtypep shape-class 'shape:primitive-type)
-       (util:with-hash-values ((traits "traits"))
-                              shape-hash
-         (check-type traits (or hash-table null))
-         (make-instance shape-class
-                        :traits (and traits
-                                     (read-traits traits)))))
-      ((subtypep shape-class 'shape:aggregate-type)
-       (util:with-hash-values ((members "members")
-                               (traits "traits")
-                               (mixins "mixins"))
-                              shape-hash
-         (check-type members hash-table)
-         (check-type traits (or hash-table null))
-         (check-type mixins (or vector null))
+    (let ((shape-obj
+            (cond
+              ((subtypep shape-class 'shape:primitive-type)
+               (make-instance shape-class))
+              ((subtypep shape-class 'shape:aggregate-type)
+               (util:with-hash-values ((members "members")
+                                       (mixins "mixins"))
+                                      shape-hash
+                 (check-type members hash-table)
+                 (check-type mixins (or vector null))
 
-         (make-instance shape-class
-                        :members (read-shape-members members)
-                        :mixins (map 'list #'read-reference mixins)
-                        :traits (and traits
-                                     (read-traits traits)))))
-      ((eq shape-class 'shape:list)
-       (util:with-hash-values ((member "member"))
-                              shape-hash
-         (check-type member hash-table)
-         (make-instance 'shape:list
-                        :member (read-reference member))))
-      ((eq shape-class 'shape:map)
-       (util:with-hash-values ((key "key")
-                               (value "value"))
-                              shape-hash
-         (check-type key hash-table)
-         (check-type value (or hash-table null))
-         (apply #'make-instance 'shape:map
-                :key (read-reference key)
-                (and value
-                     (list :value (read-reference value))))))
-      ((eq shape-class 'shape:operation)
-       (util:with-hash-values ((input "input")
-                               (output "output")
-                               (errors "errors"))
-                              shape-hash
-         (check-type input hash-table)
-         (check-type output hash-table)
-         (check-type errors (or null vector))
-         (make-instance 'shape:operation
-                        :input (read-reference input)
-                        :output (read-reference output)
-                        :errors (map 'list #'read-reference errors))))
-      ((eq shape-class 'shape:service)
-       (util:with-hash-values ((version "version")
-                               (operations "operations")
-                               (errors "errors"))
-                              shape-hash
-         (check-type version (or string null))
-         (check-type operations (or vector null))
-         (check-type errors (or vector null))
-         (make-instance 'shape:service
-                        :version version
-                        :operations (map 'list #'read-reference operations)
-                        :errors (map 'list #'read-reference errors))))
-      (t
-       ;; Shouldn't be here
-       (error "Unknown class: ~S" shape-class)))))
+                 (make-instance shape-class
+                                :members (read-shape-members members)
+                                :mixins (map 'list #'read-reference mixins))))
+              ((eq shape-class 'shape:list)
+               (util:with-hash-values ((member "member"))
+                                      shape-hash
+                 (check-type member hash-table)
+                 (make-instance 'shape:list
+                                :member (read-reference member))))
+              ((eq shape-class 'shape:map)
+               (util:with-hash-values ((key "key")
+                                       (value "value"))
+                                      shape-hash
+                 (check-type key hash-table)
+                 (check-type value (or hash-table null))
+                 (apply #'make-instance 'shape:map
+                        :key (read-reference key)
+                        (and value
+                             (list :value (read-reference value))))))
+              ((eq shape-class 'shape:operation)
+               (util:with-hash-values ((input "input")
+                                       (output "output")
+                                       (errors "errors"))
+                                      shape-hash
+                 (check-type input hash-table)
+                 (check-type output hash-table)
+                 (check-type errors (or null vector))
+                 (make-instance 'shape:operation
+                                :input (read-reference input)
+                                :output (read-reference output)
+                                :errors (map 'list #'read-reference errors))))
+              ((eq shape-class 'shape:service)
+               (util:with-hash-values ((version "version")
+                                       (operations "operations")
+                                       (errors "errors")
+                                       (traits "traits"))
+                                      shape-hash
+                 (check-type version (or string null))
+                 (check-type operations (or vector null))
+                 (check-type errors (or vector null))
+                 (make-instance 'shape:service
+                                :version version
+                                :operations (map 'list #'read-reference operations)
+                                :errors (map 'list #'read-reference errors)
+                                :traits (and traits
+                                             (read-traits traits)))))
+              (t
+               ;; Shouldn't be here
+               (error "Unknown class: ~S" shape-class)))))
+      (setf (shape:traits shape-obj)
+            (and (gethash "traits" shape-hash)
+                 (read-traits (gethash "traits" shape-hash))))
+      shape-obj)))
 
 (defun read-spec (object)
   (check-type object hash-table)

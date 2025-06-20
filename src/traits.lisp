@@ -3,4 +3,5 @@
                  #:smithy/traits/constraint
                  #:smithy/traits/type-refinement
                  #:smithy/traits/documentation
-                 #:smithy/traits/behavior))
+                 #:smithy/traits/behavior
+                 #:smithy/traits/aws))

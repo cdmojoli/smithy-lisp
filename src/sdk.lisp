@@ -2,7 +2,8 @@
   (:use #:cl)
   (:import-from #:alexandria
                 #:xor
-                #:symbolicate)
+                #:symbolicate
+                #:make-keyword)
   (:local-nicknames
    (#:shape #:smithy/shapes))
   (:export #:enum

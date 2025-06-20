@@ -1,6 +1,5 @@
 (defpackage #:smithy/codegen
   (:use #:cl)
-  (:import-from #:kebab)
   (:import-from #:alexandria
                 #:make-keyword)
   (:local-nicknames

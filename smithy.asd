@@ -15,7 +15,8 @@
      (:file "constraint")
      (:file "type-refinement")
      (:file "documentation")
-     (:file "behavior")))
+     (:file "behavior")
+     (:file "aws")))
    (:file "traits")
    (:module "shapes-subpackages"
     :pathname "shapes"

@@ -59,7 +59,7 @@
       trait-name
       (format nil "smithy.api#~A" trait-name)))
 
-(defmacro define-trait ((fn trait-name &optional (class 'trait)) &body members)
+(defmacro define-trait ((fn trait-name &optional (class 'trait) vectorp) &body members)
   (check-type fn symbol)
   (let ((trait-name (normalize-trait-name trait-name)))
     `(progn
@@ -68,17 +68,22 @@
        (setf (gethash ,trait-name *traits*)
              (make-instance ',class
                             :name ',fn
-                            :converter (lambda (obj)
-                                         (,(symbolicate :make- fn)
-                                          ,@(mappend (lambda (member)
-                                                       (destructuring-bind (name attr-name type &key required)
-                                                           member
-                                                         ;; TODO: Check if the value exists in obj.
-                                                         (declare (ignore required))
-                                                         `(,(make-keyword name)
-                                                           (funcall ',(type-converter (ensure-car type))
-                                                                    (gethash ,attr-name obj)))))
-                                                     members)))))
+                            :converter ,(let ((converter-form
+                                                `(lambda (obj)
+                                                   (,(symbolicate :make- fn)
+                                                    ,@(mappend (lambda (member)
+                                                                 (destructuring-bind (name attr-name type &key required)
+                                                                     member
+                                                                   ;; TODO: Check if the value exists in obj.
+                                                                   (declare (ignore required))
+                                                                   `(,(make-keyword name)
+                                                                     (funcall ',(type-converter (ensure-car type))
+                                                                              (gethash ,attr-name obj)))))
+                                                               members)))))
+                                          (if vectorp
+                                              `(lambda (obj)
+                                                 (map 'list ,converter-form obj))
+                                              converter-form))))
        (defun ,fn (class-name)
          (getf (gethash class-name *class-traits*) ',fn))
        ',fn)))
