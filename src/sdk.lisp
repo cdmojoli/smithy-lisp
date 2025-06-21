@@ -6,11 +6,42 @@
                 #:make-keyword)
   (:local-nicknames
    (#:shape #:smithy/shapes))
-  (:export #:enum
+  (:export #:define-list
+           #:define-map
+           #:enum
            #:enum-value
            #:define-enum
            #:define-union))
 (in-package #:smithy/sdk)
+
+(defmacro define-list (name &key member)
+  `(progn
+     (deftype ,name () 'list)
+     (defun ,name (members)
+       ;; TODO: Custom condition
+       ,(if member
+            `(assert (every (lambda (member)
+                              (typep member ,member))
+                            members))
+            `(check-type members list))
+       members)
+     ',name))
+
+(defmacro define-map (name &key key value)
+  `(progn
+     (deftype ,name () 'list)
+     (defun ,name (alist)
+       ;; TODO: Custom condition
+       (assert (every (lambda (kv)
+                        ,(if (or key value)
+                             `(and ,@(and key
+                                          `((typep (car kv) ,key)))
+                                   ,@(and value
+                                          `((typep (cdr kv) ,value))))
+                             `(check-type kv cons)))
+                      alist))
+       alist)
+     ',name))
 
 (defgeneric enum (id value))
 (defgeneric enum-value (id enum))

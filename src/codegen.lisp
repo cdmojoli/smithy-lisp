@@ -23,14 +23,7 @@
          (member-type
            (spec:shape-id->type (shape:reference-target ref)))
          (shape-name (util:shape-id->symbol shape-id)))
-    `(progn
-       (deftype ,shape-name () 'list)
-       (defun ,shape-name (members)
-         ;; TODO: Custom condition
-         (assert (every (lambda (member)
-                          (typep member ',member-type))
-                        members))
-         members))))
+    `(sdk:define-list ,shape-name :member ',member-type)))
 
 (defmethod codegen-shape (shape-id (shape shape:map))
   (let* ((shape-name (util:shape-id->symbol shape-id))
@@ -39,16 +32,7 @@
          (key-type (spec:shape-id->type (shape:reference-target key-ref)))
          (value-type (and value-ref
                           (spec:shape-id->type (shape:reference-target value-ref)))))
-    `(progn
-       (deftype ,shape-name () 'list)
-       (defun ,shape-name (alist)
-         ;; TODO: Custom condition
-         (assert (every (lambda (kv)
-                          (and (typep (car kv) ',key-type)
-                               ,@(and value-type
-                                      `((typep (cdr kv) ',value-type)))))
-                        alist))
-         alist))))
+    `(sdk:define-map ,shape-name :key ',key-type :value ',value-type)))
 
 (defmethod codegen-shape (shape-id (shape shape:enum))
   (let ((shape-name (util:shape-id->symbol shape-id)))
