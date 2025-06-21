@@ -47,17 +47,22 @@
                  (shape:members shape)))))
 
 (defmethod codegen-shape (shape-id (shape shape:structure))
-  (let ((shape-name (util:shape-id->symbol shape-id)))
-    `(defclass ,shape-name (,@(mapcar (lambda (mixin)
-                                        (spec:shape-id->type (shape:reference-target mixin)))
-                                      (shape:mixins shape)))
-       (,@(mapcar (lambda (member)
-                    (let ((column-name (util:shape-name->symbol (shape:member-name member))))
-                      `(,column-name
-                        :type ,(spec:shape-id->type (shape:reference-target member))
-                        :initarg ,(make-keyword column-name)
-                        :initform nil)))
-                  (shape:members shape))))))
+  (multiple-value-bind (shape-name namespace)
+      (util:parse-shape-id shape-id)
+    (let ((shape-class-name (util:shape-name->symbol shape-name)))
+      `(sdk:define-structure ,shape-class-name (,@(mapcar (lambda (mixin)
+                                                            (spec:shape-id->type (shape:reference-target mixin)))
+                                                          (shape:mixins shape)))
+         (,@(mapcar (lambda (member)
+                      (let* ((member-name (shape:member-name member))
+                             (column-name (util:shape-name->symbol member-name)))
+                        `(,column-name
+                          :type ,(spec:shape-id->type (shape:reference-target member))
+                          :initarg ,(make-keyword column-name)
+                          :initform nil
+                          :member-name ,member-name)))
+                    (shape:members shape)))
+         (:shape-name ,shape-name)))))
 
 (defmethod codegen-shape (shape-id (shape shape:union))
   (let ((shape-name (util:shape-id->symbol shape-id)))

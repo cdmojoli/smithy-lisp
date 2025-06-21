@@ -11,7 +11,13 @@
            #:enum
            #:enum-value
            #:define-enum
-           #:define-union))
+           #:define-union
+           #:define-structure
+           #:define-input
+           #:define-output
+           #:smithy-structure
+           #:smithy-input
+           #:smithy-output))
 (in-package #:smithy/sdk)
 
 (defmacro define-list (name &key member)
@@ -96,3 +102,64 @@
                                 (symbolicate (first member) :-specified-p))
                               members)))
        (make-instance ',name (first args) (or (second args) shape:unit)))))
+
+(defclass smithy-structure-metaclass (standard-class)
+  ((shape-name :initarg :shape-name)))
+(defclass smithy-structure () ())
+
+(defclass structure-member-class (c2mop:standard-direct-slot-definition)
+  ((member-name :initarg :member-name)))
+
+(defmethod c2mop:direct-slot-definition-class ((class smithy-structure-metaclass) &key &allow-other-keys)
+  'structure-member-class)
+
+(defmethod c2mop:validate-superclass ((class smithy-structure-metaclass) (super standard-class))
+  t)
+
+(defmacro define-structure (name superclasses direct-slots &rest options)
+  `(defclass ,name (,@superclasses smithy-structure)
+     ,direct-slots
+     (:metaclass smithy-structure-metaclass)
+     ,@options))
+
+(defclass smithy-input-metaclass (smithy-structure-metaclass) ())
+(defclass smithy-input (smithy-structure) ())
+
+(defclass input-member-class (structure-member-class)
+  ((http-label :initarg :http-label
+               :initform nil)
+   (http-query :initarg :http-query
+               :initform nil)
+   (http-query-params :initarg :http-query-params
+                      :initform nil)
+   (http-header :initarg :http-header
+                :initform nil)
+   (http-prefix-headers :initarg :http-prefix-headers
+                        :initform nil)
+   (http-payload :initarg :http-payload
+                 :initform nil)))
+
+(defmethod c2mop:direct-slot-definition-class ((class smithy-input-metaclass) &key &allow-other-keys)
+  'input-member-class)
+
+(defmacro define-input (name superclasses direct-slots &rest options)
+  `(defclass ,name (,@superclasses smithy-input)
+     ,direct-slots
+     (:metaclass smithy-input-metaclass)
+     ,@options))
+
+(defclass smithy-output-metaclass (smithy-input-metaclass) ())
+(defclass smithy-output (smithy-structure) ())
+
+(defclass output-member-class (input-member-class)
+  ((http-response-code :initarg :http-response-code
+                       :initform nil)))
+
+(defmethod c2mop:direct-slot-definition-class ((class smithy-output-metaclass) &key &allow-other-keys)
+  'output-member-class)
+
+(defmacro define-output (name superclasses direct-slots &rest options)
+  `(defclass ,name (,@superclasses smithy-output)
+     ,direct-slots
+     (:metaclass smithy-output-metaclass)
+     ,@options))
