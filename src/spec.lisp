@@ -145,13 +145,15 @@
       ((equal shape-id "smithy.api#Unit")
        'null)
       (t
-       (let ((shape (second (assoc shape-id *spec* :test 'equal))))
-         (cond
-           (shape
-            (or (shape:shape-lisp-type shape)
-                (util:shape-name->symbol shape-name)))
-           ((equal namespace "smithy.api")
-            (let ((shape-class-name (cdr (assoc shape-name *shape-type-map* :test 'equal))))
-              (or (and shape-class-name
-                       (shape:shape-lisp-type (make-instance shape-class-name)))
-                  (error "Unsupported shape-id: ~S" shape-id))))))))))
+       (if (equal namespace "smithy.api")
+           (let ((shape (second (assoc shape-id *spec* :test 'equal))))
+             (cond
+               (shape
+                (or (shape:shape-lisp-type shape)
+                    (util:shape-name->symbol shape-name)))
+               (t
+                (let ((shape-class-name (cdr (assoc shape-name *shape-type-map* :test 'equal))))
+                  (or (and shape-class-name
+                           (shape:shape-lisp-type (make-instance shape-class-name)))
+                      (error "Unsupported shape-id: ~S" shape-id))))))
+           (util:shape-name->symbol shape-name))))))

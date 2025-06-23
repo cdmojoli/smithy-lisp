@@ -1,5 +1,6 @@
 (defsystem "smithy"
-  :depends-on ("alexandria"
+  :depends-on ("smithy/sdk"
+               "alexandria"
                "closer-mop"
                "split-sequence"
                "kebab"
@@ -34,7 +35,6 @@
      (:file "service")))
    (:file "shapes")
    (:file "spec")
-   (:file "sdk")
    (:file "codegen")
    (:file "main"))
   :in-order-to ((test-op (test-op "smithy/tests"))))
@@ -42,10 +42,13 @@
 (defsystem "smithy/sdk"
   :depends-on ("alexandria"
                "closer-mop"
+               "quri"
                "cl-ppcre")
   :pathname "src"
+  :serial t
   :components
   ((:file "uri")
+   (:file "serialization")
    (:file "sdk")))
 
 (defsystem "smithy/tests"

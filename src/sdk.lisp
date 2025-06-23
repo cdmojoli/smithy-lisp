@@ -4,7 +4,11 @@
                 #:xor
                 #:symbolicate
                 #:make-keyword
-                #:mappend)
+                #:mappend
+                #:ensure-car)
+  (:local-nicknames
+   (#:uri #:smithy/uri)
+   (#:serialize #:smithy/serialization))
   (:export #:define-type
            #:define-list
            #:define-map
@@ -23,14 +27,18 @@
            #:define-operation))
 (in-package #:smithy/sdk)
 
-(defmacro define-type (name lisp-type)
-  `(deftype ,name () ,lisp-type))
+(defmacro define-type (name lisp-type &key media-type)
+  `(progn
+     (deftype ,name () ,lisp-type)
+     (setf (get ',name :lisp-type) ,lisp-type)
+     ,@(when media-type
+         `((setf (get ',name :media-type) ,media-type)))))
 
 (defmacro define-list (name &key member)
   `(progn
      (deftype ,name () 'list)
-     (defun ,name (members)
-       ;; TODO: Custom condition
+     (setf (get ',name :lisp-name) '(list ,member))
+     (defun ,name (members) ;; TODO: Custom condition
        ,(if member
             `(assert (every (lambda (member)
                               (typep member ,member))
@@ -42,6 +50,7 @@
 (defmacro define-map (name &key key value)
   `(progn
      (deftype ,name () 'list)
+     (setf (get ',name :lisp-name) '(map ,key ,value))
      (defun ,name (alist)
        ;; TODO: Custom condition
        (assert (every (lambda (kv)
@@ -65,6 +74,7 @@
              `(or ,@mixins
                   (member ,@(mapcar #'car members)))
              `(member ,@(mapcar #'car members))))
+     (setf (get ',name :lisp-type) 'enum)
      (defmethod enum ((id (eql ',name)) value)
        (cond
          ,@(mapcar (lambda (member)
@@ -140,6 +150,39 @@
    (http-payload :initarg :http-payload
                  :initform nil)))
 
+(defun get-value-by-type (value type)
+  (cond
+    ((subtypep type '(or string integer float boolean))
+     value)
+    (t
+     (let ((lisp-type (get type :lisp-type)))
+       (cond
+         ((and lisp-type
+               (subtypep lisp-type '(or string integer float boolean)))
+          value)
+         ((eq lisp-type 'enum)
+          (or (enum-value type value)
+              (error "Invalid value for ~S: ~S" type value)))
+         ((consp lisp-type)
+          (ecase (car lisp-type)
+            (list (mapcar (lambda (v) (get-value-by-type v (cdr lisp-type))) value))
+            (map value)))
+         (t
+          value))))))
+
+(defun member-slot-type (member-slot)
+  (let ((type (c2mop:slot-definition-type member-slot)))
+    (cond
+      ((subtypep type '(or string integer float boolean))
+       type)
+      (t
+       (or (ensure-car (get type :lisp-type))
+           type)))))
+
+(defun slot-simple-value (object member-slot)
+  (get-value-by-type (slot-value object (c2mop:slot-definition-name member-slot))
+                     (c2mop:slot-definition-type member-slot)))
+
 (defclass smithy-input-metaclass (smithy-structure-metaclass) ())
 (defclass smithy-input (smithy-structure) ())
 
@@ -159,8 +202,7 @@
 (defun interface-slots (interface-class)
   (let ((superclasses
           (remove-if (lambda (super)
-                       (member super '(smithy-input smithy-output smithy-error)
-                               :key #'class-name
+                       (member (class-name super) '(smithy-input smithy-output smithy-error)
                                :test 'eq))
                      (c2mop:class-direct-superclasses interface-class))))
     (append (c2mop:class-direct-slots interface-class)
@@ -226,8 +268,10 @@
    (output :initarg :output)
    (errors :initarg :errors
            :initform '())
-   (method :initarg :method)
-   (uri :initarg :uri)
+   (method :initarg :method
+           :initform nil)
+   (uri :initarg :uri
+        :initform nil)
    (code :initarg :code
          :initform 200)
    (checksum-required :initarg :checksum-required
@@ -236,6 +280,53 @@
    (request-checksum-required :initarg :request-checksum-required)
    (request-validation-mode-member :initarg :request-validation-mode-member)
    (response-algorithms :initarg :response-algorithms)))
+
+(defun build-request-operation (operation input)
+  (let* ((input-class (find-class (slot-value operation 'input)))
+         (slots (interface-slots input-class))
+         (http-label-slots (remove-if-not (lambda (slot)
+                                            (slot-value slot 'http-label))
+                                          slots))
+         (http-query-slots (remove-if-not (lambda (slot)
+                                            (slot-value slot 'http-query))
+                                          slots))
+         (http-header-slots (remove-if-not (lambda (slot)
+                                             (slot-value slot 'http-header))
+                                           slots)))
+    (with-slots (method uri) operation
+      (values
+       method
+       (quri:make-uri :defaults
+                      (uri:apply-uri-pattern uri (mapcar (lambda (slot)
+                                                           (cons
+                                                            (slot-value slot 'member-name)
+                                                            (slot-value input (c2mop:slot-definition-name slot))))
+                                                         http-label-slots))
+                      :query
+                      (remove-if-not #'cdr
+                                     (mappend (lambda (slot)
+                                                (let ((value (serialize:to-string
+                                                              (slot-simple-value input slot)
+                                                              (member-slot-type slot))))
+                                                  (typecase value
+                                                    (list
+                                                     (mapcar (lambda (v)
+                                                               (cons
+                                                                (slot-value slot 'http-query)
+                                                                v))
+                                                             value))
+                                                    (otherwise
+                                                     (list (cons
+                                                            (slot-value slot 'http-query)
+                                                            value))))))
+                                              http-query-slots)))
+       (remove-if-not #'cdr
+                      (mapcar (lambda (slot)
+                                (cons (slot-value slot 'member-name)
+                                      (serialize:to-string
+                                       (slot-simple-value input slot)
+                                       (member-slot-type slot))))
+                              http-header-slots))))))
 
 (defmacro define-operation (name &key input output errors method uri code
                                    checksum-required
@@ -261,6 +352,6 @@
        (defun ,name (&rest args
                      &key ,@(mapcar #'c2mop:slot-definition-name input-slots))
          (declare (ignore ,@(mapcar #'c2mop:slot-definition-name input-slots)))
-         (apply #'make-instance ',input args))
-       ;; TODO: defun
+         (build-request-operation (gethash ',name *operations*)
+                                  (apply #'make-instance ',input args)))
        ',name)))

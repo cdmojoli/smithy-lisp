@@ -1,5 +1,7 @@
 (defpackage #:smithy/shapes/service
   (:use #:cl)
+  (:import-from #:alexandria
+                #:mappend)
   (:local-nicknames
    (#:base #:smithy/shapes/base)
    (#:trait #:smithy/traits))
@@ -42,6 +44,12 @@
               initargs)))
     (t
      (call-next-method))))
+
+(defmethod base:shape-dependencies ((shape service))
+  (append (mappend #'base:shape-dependencies
+                   (service-operations shape))
+          (mappend #'base:shape-dependencies
+                   (service-errors shape))))
 
 (defclass aws-service (service)
   ((sdk-id :initarg :sdk-id

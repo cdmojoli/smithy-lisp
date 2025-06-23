@@ -4,6 +4,7 @@
   (:local-nicknames
    (#:spec #:smithy/spec)
    (#:codegen #:smithy/codegen)
+   (#:shape #:smithy/shapes)
    (#:util #:smithy/utils))
   (:export #:codegen))
 (in-package #:smithy)
@@ -36,6 +37,26 @@
   (assert (uiop:file-exists-p json-file))
   (spec:read-spec (json-parse json-file)))
 
+(defun sort-shape-specs (shape-specs)
+  (labels ((shape-deps (shape)
+             (alexandria:mappend (lambda (dep-shape-id)
+                                   (destructuring-bind (&optional dep-shape-id dep-shape)
+                                       (assoc dep-shape-id shape-specs :test 'equal)
+                                     (when dep-shape-id
+                                       (cons (list dep-shape-id dep-shape)
+                                             (shape-deps dep-shape)))))
+                                 (shape:shape-dependencies shape))))
+    (let* ((service
+             (find-if (lambda (shape-specs)
+                        (typep (second shape-specs) 'shape:service))
+                      shape-specs)))
+      (cons service
+            (nreverse
+             (delete-duplicates
+              (shape-deps (second service))
+              :test 'equal
+              :key 'car))))))
+
 (defun codegen (output-dir &key services)
   (check-type output-dir pathname)
   (let ((output-dir (uiop:ensure-directory-pathname output-dir))
@@ -62,7 +83,7 @@
                                    (terpri out)
                                    (prin1 (codegen:codegen-shape (first shape-spec) (second shape-spec)) out)
                                    (fresh-line out))
-                               spec)))))
+                               (sort-shape-specs spec))))))
                  (aws-models services)))
       (delete-package package)))
   (values))
