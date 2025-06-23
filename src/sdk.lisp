@@ -3,7 +3,8 @@
   (:import-from #:alexandria
                 #:xor
                 #:symbolicate
-                #:make-keyword)
+                #:make-keyword
+                #:mappend)
   (:export #:define-type
            #:define-list
            #:define-map
@@ -14,6 +15,7 @@
            #:define-structure
            #:define-input
            #:define-output
+           #:define-error
            #:smithy-structure
            #:smithy-input
            #:smithy-output
@@ -120,19 +122,14 @@
 (defmethod c2mop:validate-superclass ((class smithy-structure-metaclass) (super standard-class))
   t)
 
-(defmacro define-structure ((name shape-name) superclasses &body direct-slots)
+(defmacro define-structure (name superclasses direct-slots &rest options)
   `(defclass ,name (,@superclasses smithy-structure)
      ,direct-slots
      (:metaclass smithy-structure-metaclass)
-     (:shape-name ,shape-name)))
+     ,@options))
 
-(defclass smithy-input-metaclass (smithy-structure-metaclass) ())
-(defclass smithy-input (smithy-structure) ())
-
-(defclass input-member-class (structure-member-class)
-  ((http-label :initarg :http-label
-               :initform nil)
-   (http-query :initarg :http-query
+(defclass interface-member-class (structure-member-class)
+  ((http-query :initarg :http-query
                :initform nil)
    (http-query-params :initarg :http-query-params
                       :initform nil)
@@ -143,6 +140,13 @@
    (http-payload :initarg :http-payload
                  :initform nil)))
 
+(defclass smithy-input-metaclass (smithy-structure-metaclass) ())
+(defclass smithy-input (smithy-structure) ())
+
+(defclass input-member-class (interface-member-class)
+  ((http-label :initarg :http-label
+               :initform nil)))
+
 (defmethod c2mop:direct-slot-definition-class ((class smithy-input-metaclass) &key &allow-other-keys)
   'input-member-class)
 
@@ -152,10 +156,21 @@
      (:metaclass smithy-input-metaclass)
      ,@options))
 
+(defun interface-slots (interface-class)
+  (let ((superclasses
+          (remove-if (lambda (super)
+                       (member super '(smithy-input smithy-output smithy-error)
+                               :key #'class-name
+                               :test 'eq))
+                     (c2mop:class-direct-superclasses interface-class))))
+    (append (c2mop:class-direct-slots interface-class)
+            (when superclasses
+              (mappend #'interface-slots superclasses)))))
+
 (defclass smithy-output-metaclass (smithy-input-metaclass) ())
 (defclass smithy-output (smithy-structure) ())
 
-(defclass output-member-class (input-member-class)
+(defclass output-member-class (interface-member-class)
   ((http-response-code :initarg :http-response-code
                        :initform nil)))
 
@@ -168,6 +183,21 @@
      (:metaclass smithy-output-metaclass)
      ,@options))
 
+(defclass smithy-error-metaclass (smithy-input-metaclass)
+  ((error-code :initarg :error-code)))
+(defclass smithy-error (smithy-structure) ())
+
+(defclass error-member-class (interface-member-class) ())
+
+(defmethod c2mop:direct-slot-definition-class ((class smithy-error-metaclass) &key &allow-other-keys)
+  'error-member-class)
+
+(defmacro define-error (name superclasses direct-slots &rest options)
+  `(defclass ,name (,@superclasses smithy-error)
+     ,direct-slots
+     (:metaclass smithy-error-metaclass)
+     ,@options))
+
 (defclass service ()
   ((name :initarg :name)
    (version :initarg :version)
@@ -176,10 +206,12 @@
    (arn-namespace :initarg :arn-namespace)
    (cloud-trail-event-source :initarg :cloud-trail-event-source)
    (doc-id :initarg :doc-id)
-   (endpoint-prefix :initarg :endpoint-prefix)))
+   (endpoint-prefix :initarg :endpoint-prefix)
+   (auth :initarg :auth)
+   (protocol :initarg :protocol)))
 
-(defmacro define-service (name &rest args &key version sdk-id cloud-formation-name arn-namespace cloud-trail-event-source doc-id endpoint-prefix)
-  (declare (ignore version sdk-id cloud-formation-name arn-namespace cloud-trail-event-source doc-id endpoint-prefix))
+(defmacro define-service (name &rest args &key version sdk-id cloud-formation-name arn-namespace cloud-trail-event-source doc-id endpoint-prefix auth protocol)
+  (declare (ignore version sdk-id cloud-formation-name arn-namespace cloud-trail-event-source doc-id endpoint-prefix auth protocol))
   `(progn
      (defparameter *service*
        (make-instance 'service
@@ -197,17 +229,38 @@
    (method :initarg :method)
    (uri :initarg :uri)
    (code :initarg :code
-         :initform 200)))
+         :initform 200)
+   (checksum-required :initarg :checksum-required
+                      :initform nil)
+   (request-algorithm-member :initarg :request-algorithm-member)
+   (request-checksum-required :initarg :request-checksum-required)
+   (request-validation-mode-member :initarg :request-validation-mode-member)
+   (response-algorithms :initarg :response-algorithms)))
 
-(defmacro define-operation (name &key input output errors method uri code)
-  `(progn
-     (setf (gethash ',name *operations*)
-           (make-instance 'operation
-                          :input ,input
-                          :output ,output
-                          :errors ,errors
-                          :method ,method
-                          :uri ,uri
-                          :code ,code))
-     ;; TODO: defun
-     ',name))
+(defmacro define-operation (name &key input output errors method uri code
+                                   checksum-required
+                                   request-algorithm-member
+                                   request-checksum-required
+                                   request-validation-mode-member
+                                   response-algorithms)
+  (let ((input-slots (interface-slots (find-class input))))
+    `(progn
+       (setf (gethash ',name *operations*)
+             (make-instance 'operation
+                            :input ',input
+                            :output ',output
+                            :errors ',errors
+                            :method ,method
+                            :uri ,uri
+                            :code ,code
+                            :checksum-required ,checksum-required
+                            :request-algorithm-member ,request-algorithm-member
+                            :request-checksum-required ,request-checksum-required
+                            :request-validation-mode-member ,request-validation-mode-member
+                            :response-algorithms ,response-algorithms))
+       (defun ,name (&rest args
+                     &key ,@(mapcar #'c2mop:slot-definition-name input-slots))
+         (declare (ignore ,@(mapcar #'c2mop:slot-definition-name input-slots)))
+         (apply #'make-instance ',input args))
+       ;; TODO: defun
+       ',name)))

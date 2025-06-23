@@ -2,7 +2,18 @@
   (:use #:cl)
   (:shadow #:documentation)
   (:local-nicknames
-   (#:trait #:smithy/traits/base)))
+   (#:trait #:smithy/traits/base))
+  (:export #:deprecated
+           #:documentation
+           #:examples
+           #:external-documentation
+           #:internal
+           #:recommended
+           #:sensitive
+           #:since
+           #:tags
+           #:title
+           #:unstable))
 (in-package #:smithy/traits/documentation)
 
 (defclass documentation-trait (trait:trait) ())

@@ -1,13 +1,20 @@
 (defpackage #:smithy/traits/behavior
   (:use #:cl)
   (:local-nicknames
-   (#:trait #:smithy/traits/base)))
+   (#:trait #:smithy/traits/base))
+  (:export #:idempotency-token
+           #:idempotent
+           #:readonly
+           #:retryable
+           #:paginated
+           #:request-compression))
 (in-package #:smithy/traits/behavior)
 
 (defclass behavior-trait (trait:trait) ())
 
 ;; Idempotency
 
+(trait:define-simple-trait (idempotency-token "idempotencyToken" behavior-trait) boolean)
 (trait:define-simple-trait (idempotent "idempotent" behavior-trait) boolean)
 (trait:define-simple-trait (readonly "readonly" behavior-trait) boolean)
 (trait:define-trait (retryable "retryable" behavior-trait)

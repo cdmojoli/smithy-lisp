@@ -1,5 +1,9 @@
 (defpackage #:smithy/shapes/base
   (:use #:cl)
+  (:local-nicknames
+   (#:trait #:smithy/traits))
+  (:import-from #:smithy/traits
+                #:traits)
   (:export #:shape
            #:shape-lisp-type
            #:traits
@@ -11,11 +15,8 @@
            #:trait-shape))
 (in-package #:smithy/shapes/base)
 
-(defclass shape ()
-  ((traits :initarg :traits
-           :initform '()
-           :accessor traits)
-   (lisp-type :initarg :lisp-type
+(defclass shape (trait:with-traits)
+  ((lisp-type :initarg :lisp-type
               :initform nil
               :reader shape-lisp-type)))
 

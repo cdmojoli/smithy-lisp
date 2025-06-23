@@ -16,7 +16,11 @@
      (:file "type-refinement")
      (:file "documentation")
      (:file "behavior")
+     (:file "auth")
+     (:file "serialization")
+     (:file "streaming")
      (:file "http")
+     (:file "endpoint")
      (:file "aws")))
    (:file "traits")
    (:module "shapes-subpackages"
@@ -37,9 +41,12 @@
 
 (defsystem "smithy/sdk"
   :depends-on ("alexandria"
-               "closer-mop")
+               "closer-mop"
+               "cl-ppcre")
+  :pathname "src"
   :components
-  ((:file "src/sdk")))
+  ((:file "uri")
+   (:file "sdk")))
 
 (defsystem "smithy/tests"
   :depends-on ("smithy"

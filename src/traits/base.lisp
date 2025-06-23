@@ -8,6 +8,8 @@
                 #:with-gensyms)
   (:export #:trait
            #:trait-name
+           #:with-traits
+           #:traits
            #:define-trait
            #:define-simple-trait
            #:find-trait
@@ -23,7 +25,10 @@
    (converter :initarg :converter
               :reader trait-converter)))
 
-(defvar *class-traits* (make-hash-table :test 'eq))
+(defclass with-traits ()
+  ((traits :initarg :traits
+           :initform '()
+           :accessor traits)))
 
 (defvar *type-converters* (make-hash-table :test 'eq))
 
@@ -61,7 +66,8 @@
 
 (defmacro define-trait ((fn trait-name &optional (class 'trait) vectorp) &body members)
   (check-type fn symbol)
-  (let ((trait-name (normalize-trait-name trait-name)))
+  (let ((fn (ensure-car fn))
+        (trait-name (normalize-trait-name trait-name)))
     `(progn
        (defstruct ,fn
          ,@(mapcar #'first members))
@@ -84,8 +90,10 @@
                                               `(lambda (obj)
                                                  (map 'list ,converter-form obj))
                                               converter-form))))
-       (defun ,fn (class-name)
-         (getf (gethash class-name *class-traits*) ',fn))
+       (defun ,fn (object)
+         (let ((trait (assoc ',fn (traits object))))
+           (values (cdr trait)
+                   (not (null trait)))))
        ',fn)))
 
 (defmacro define-simple-trait ((fn trait-name &optional (class 'trait)) type)
@@ -95,8 +103,10 @@
              (make-instance ',class
                             :name ',fn
                             :converter ',(type-converter type)))
-       (defun ,fn (class-name)
-         (getf (gethash class-name *class-traits*) ',fn))
+       (defun ,fn (object)
+         (let ((trait (assoc ',fn (traits object))))
+           (values (cdr trait)
+                   (not (null trait)))))
        ',fn)))
 
 (defun find-trait (trait-name)

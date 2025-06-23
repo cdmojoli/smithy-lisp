@@ -2,7 +2,17 @@
   (:use #:cl)
   (:shadow #:error)
   (:local-nicknames
-   (#:trait #:smithy/traits/base)))
+   (#:trait #:smithy/traits/base))
+  (:export #:default
+           #:added-default
+           #:required
+           #:client-optional
+           #:enum-value
+           #:error
+           #:input
+           #:output
+           #:sparse
+           #:mixin))
 (in-package #:smithy/traits/type-refinement)
 
 (defclass type-refinement-trait (trait:trait) ())
