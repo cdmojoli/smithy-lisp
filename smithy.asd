@@ -16,6 +16,7 @@
      (:file "type-refinement")
      (:file "documentation")
      (:file "behavior")
+     (:file "http")
      (:file "aws")))
    (:file "traits")
    (:module "shapes-subpackages"

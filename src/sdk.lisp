@@ -17,7 +17,9 @@
            #:define-output
            #:smithy-structure
            #:smithy-input
-           #:smithy-output))
+           #:smithy-output
+           #:define-service
+           #:define-operation))
 (in-package #:smithy/sdk)
 
 (defmacro define-list (name &key member)
@@ -163,3 +165,47 @@
      ,direct-slots
      (:metaclass smithy-output-metaclass)
      ,@options))
+
+(defclass service ()
+  ((name :initarg :name)
+   (version :initarg :version)
+   (sdk-id :initarg :sdk-id)
+   (cloud-formation-name :initarg :cloud-formation-name)
+   (arn-namespace :initarg :arn-namespace)
+   (cloud-trail-event-source :initarg :cloud-trail-event-source)
+   (doc-id :initarg :doc-id)
+   (endpoint-prefix :initarg :endpoint-prefix)))
+
+(defmacro define-service (name &rest args &key version sdk-id cloud-formation-name arn-namespace cloud-trail-event-source doc-id endpoint-prefix)
+  (declare (ignore version sdk-id cloud-formation-name arn-namespace cloud-trail-event-source doc-id endpoint-prefix))
+  `(progn
+     (defparameter *service*
+       (make-instance 'service
+                      :name ,name
+                      ,@args))
+     ',name))
+
+(defvar *operations* (make-hash-table :test 'eq))
+
+(defclass operation ()
+  ((input :initarg :input)
+   (output :initarg :output)
+   (errors :initarg :errors
+           :initform '())
+   (method :initarg :method)
+   (uri :initarg :uri)
+   (code :initarg :code
+         :initform 200)))
+
+(defmacro define-operation (name &key input output errors method uri code)
+  `(progn
+     (setf (gethash ',name *operations*)
+           (make-instance 'operation
+                          :input ,input
+                          :output ,output
+                          :errors ,errors
+                          :method ,method
+                          :uri ,uri
+                          :code ,code))
+     ;; TODO: defun
+     ',name))

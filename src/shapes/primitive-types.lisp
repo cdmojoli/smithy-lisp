@@ -20,7 +20,14 @@
            #:long
            #:float
            #:double
-           #:big-decimal))
+           #:big-decimal
+           #:primitive-boolean
+           #:primitive-byte
+           #:primitive-short
+           #:primitive-integer
+           #:primitive-long
+           #:primitive-float
+           #:primitive-double))
 (in-package #:smithy/shapes/primitive-types)
 
 (defclass primitive-type (base:shape) ())
@@ -51,3 +58,12 @@
   (:default-initargs :lisp-type 'cl:double-float))
 (defclass big-decimal (primitive-type) ()
   (:default-initargs :lisp-type 'cl:double-float))
+
+;; Prelude
+(defclass primitive-boolean (boolean) ())
+(defclass primitive-byte (byte) ())
+(defclass primitive-short (short) ())
+(defclass primitive-integer (integer) ())
+(defclass primitive-long (long) ())
+(defclass primitive-float (float) ())
+(defclass primitive-double (double) ())

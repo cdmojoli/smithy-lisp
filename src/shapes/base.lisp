@@ -20,6 +20,7 @@
               :reader shape-lisp-type)))
 
 (defvar unit 'unit)
+(deftype unit () '(eql unit))
 
 (defclass reference (shape)
   ((target :type string

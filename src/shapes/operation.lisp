@@ -17,4 +17,5 @@
            :accessor operation-output)
    (errors :type list
            :initarg :errors
-           :initform '())))
+           :initform '()
+           :accessor operation-errors)))

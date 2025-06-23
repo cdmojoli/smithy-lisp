@@ -49,6 +49,7 @@
 (defmethod codegen-shape (shape-id (shape shape:structure))
   (multiple-value-bind (shape-name namespace)
       (util:parse-shape-id shape-id)
+    (declare (ignore namespace))
     (let ((shape-class-name (util:shape-name->symbol shape-name)))
       `(sdk:define-structure ,shape-class-name (,@(mapcar (lambda (mixin)
                                                             (spec:shape-id->type (shape:reference-target mixin)))
@@ -73,3 +74,36 @@
                    (let ((column-name (util:shape-name->symbol (shape:member-name member))))
                      `(,column-name ,(spec:shape-id->type (shape:reference-target member)))))
                  (shape:members shape)))))
+
+(defmethod codegen-shape (shape-id (shape shape:service))
+  (declare (ignore shape-id shape))
+  (let ((shape-name (util:shape-id->symbol shape-id)))
+    `(sdk:define-service ,shape-name
+       :version ,(shape:service-version shape))))
+
+(defmethod codegen-shape (shape-id (shape shape:aws-service))
+  (let ((shape-name (util:shape-id->symbol shape-id)))
+    `(sdk:define-service ,shape-name
+       :version ,(shape:service-version shape)
+       :sdk-id ,(shape:aws-service-sdk-id shape)
+       :cloud-formation-name ,(shape:aws-service-cloud-formation-name shape)
+       :arn-namespace ,(shape:aws-service-arn-namespace shape)
+       :cloud-trail-event-source ,(shape:aws-service-cloud-trail-event-source shape)
+       :doc-id ,(shape:aws-service-doc-id shape)
+       :endpoint-prefix ,(shape:aws-service-endpoint-prefix shape))))
+
+(defmethod codegen-shape (shape-id (shape shape:operation))
+  (let ((shape-name (util:shape-id->symbol shape-id))
+        (http (cdr (assoc 'smithy/traits/http:http
+                          (shape:traits shape)))))
+    `(sdk:define-operation ,shape-name
+       :input ',(spec:shape-id->type (shape:reference-target (shape:operation-input shape)))
+       :output ',(spec:shape-id->type (shape:reference-target (shape:operation-output shape)))
+       :errors ',(mapcar (lambda (error)
+                           (spec:shape-id->type (shape:reference-target error)))
+                         (shape:operation-errors shape))
+       ,@(and http
+              `((:method ,(smithy/traits/http:http-method http))
+                (:uri ,(smithy/traits/http:http-uri http))
+                ,@(and (smithy/traits/http:http-code http)
+                       `((:code ,(smithy/traits/http::http-code http)))))))))
