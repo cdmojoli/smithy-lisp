@@ -1,7 +1,6 @@
 (defpackage #:smithy/spec
   (:use #:cl)
   (:import-from #:kebab)
-  (:import-from #:closer-mop)
   (:local-nicknames
    (#:util #:smithy/utils)
    (#:trait #:smithy/traits)
@@ -55,16 +54,14 @@
           ((eq symb 'shape:aggregate-type-member))
           ((eq symb 'shape:string-enum)
            (push (cons "enum" symb) shape-classes))
-          ((and (not (eq symb 'shape:service))
-                (c2mop:class-direct-subclasses (find-class symb))))
           (t
-           (push (cons (kebab:to-camel-case (symbol-name symb)) symb)
+           (push (cons (kebab:to-pascal-case (symbol-name symb)) symb)
                  shape-classes)))))))
 
 (defun read-shape (shape-hash)
   (check-type shape-hash hash-table)
   (let* ((type (gethash "type" shape-hash))
-         (shape-class (cdr (assoc type *shape-type-map* :test 'equal))))
+         (shape-class (cdr (assoc type *shape-type-map* :test 'string-equal))))
     (unless shape-class
       (warn "Unsupported shape type: ~A" type)
       (return-from read-shape))
@@ -145,12 +142,8 @@
   (multiple-value-bind (shape-name namespace)
       (util:parse-shape-id shape-id)
     (cond
-      ((equal namespace "smithy.api")
-       (multiple-value-bind (type visibility)
-           (intern (string-upcase (kebab:to-lisp-case shape-name)) '#:smithy/shapes)
-         (unless (eq visibility :external)
-           (error "Failed to convert shape-id to type: ~S" shape-id))
-         type))
+      ((equal shape-id "smithy.api#Unit")
+       'null)
       (t
        (let ((shape (second (assoc shape-id *spec* :test 'equal))))
          (cond
@@ -160,5 +153,5 @@
            ((equal namespace "smithy.api")
             (let ((shape-class-name (cdr (assoc shape-name *shape-type-map* :test 'equal))))
               (or (and shape-class-name
-                       (shape:shape-lisp-type (find-class shape-class-name)))
+                       (shape:shape-lisp-type (make-instance shape-class-name)))
                   (error "Unsupported shape-id: ~S" shape-id))))))))))

@@ -12,10 +12,11 @@
 
 (defgeneric codegen-shape (shape-id shape)
   (:method (shape-id shape)
-    (warn "Can't codegen: ~A" (type-of shape))))
+    (when shape
+      (error "Can't codegen: ~A" (type-of shape)))))
 
 (defmethod codegen-shape (shape-id (shape shape:primitive-type))
-  `(deftype ,(util:shape-id->symbol shape-id) ()
+  `(sdk:define-type ,(util:shape-id->symbol shape-id)
      ',(shape:shape-lisp-type shape)))
 
 (defmethod codegen-shape (shape-id (shape shape:list))
@@ -51,19 +52,18 @@
       (util:parse-shape-id shape-id)
     (declare (ignore namespace))
     (let ((shape-class-name (util:shape-name->symbol shape-name)))
-      `(sdk:define-structure ,shape-class-name (,@(mapcar (lambda (mixin)
-                                                            (spec:shape-id->type (shape:reference-target mixin)))
-                                                          (shape:mixins shape)))
-         (,@(mapcar (lambda (member)
-                      (let* ((member-name (shape:member-name member))
-                             (column-name (util:shape-name->symbol member-name)))
-                        `(,column-name
-                          :type ,(spec:shape-id->type (shape:reference-target member))
-                          :initarg ,(make-keyword column-name)
-                          :initform nil
-                          :member-name ,member-name)))
-                    (shape:members shape)))
-         (:shape-name ,shape-name)))))
+      `(sdk:define-structure (,shape-class-name ,shape-name) (,@(mapcar (lambda (mixin)
+                                                                          (spec:shape-id->type (shape:reference-target mixin)))
+                                                                        (shape:mixins shape)))
+         ,@(mapcar (lambda (member)
+                     (let* ((member-name (shape:member-name member))
+                            (column-name (util:shape-name->symbol member-name)))
+                       `(,column-name
+                         :type ,(spec:shape-id->type (shape:reference-target member))
+                         :initarg ,(make-keyword column-name)
+                         :initform nil
+                         :member-name ,member-name)))
+                   (shape:members shape))))))
 
 (defmethod codegen-shape (shape-id (shape shape:union))
   (let ((shape-name (util:shape-id->symbol shape-id)))
@@ -76,7 +76,6 @@
                  (shape:members shape)))))
 
 (defmethod codegen-shape (shape-id (shape shape:service))
-  (declare (ignore shape-id shape))
   (let ((shape-name (util:shape-id->symbol shape-id)))
     `(sdk:define-service ,shape-name
        :version ,(shape:service-version shape))))
@@ -103,7 +102,7 @@
                            (spec:shape-id->type (shape:reference-target error)))
                          (shape:operation-errors shape))
        ,@(and http
-              `((:method ,(smithy/traits/http:http-method http))
-                (:uri ,(smithy/traits/http:http-uri http))
-                ,@(and (smithy/traits/http:http-code http)
-                       `((:code ,(smithy/traits/http::http-code http)))))))))
+              `(:method ,(smithy/traits/http:http-method http)
+                 :uri ,(smithy/traits/http:http-uri http)
+                 ,@(and (smithy/traits/http:http-code http)
+                        `(:code ,(smithy/traits/http::http-code http))))))))

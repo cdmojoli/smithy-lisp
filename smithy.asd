@@ -35,6 +35,12 @@
    (:file "main"))
   :in-order-to ((test-op (test-op "smithy/tests"))))
 
+(defsystem "smithy/sdk"
+  :depends-on ("alexandria"
+               "closer-mop")
+  :components
+  ((:file "src/sdk")))
+
 (defsystem "smithy/tests"
   :depends-on ("smithy"
                "rove")

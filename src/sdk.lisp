@@ -4,9 +4,8 @@
                 #:xor
                 #:symbolicate
                 #:make-keyword)
-  (:local-nicknames
-   (#:shape #:smithy/shapes))
-  (:export #:define-list
+  (:export #:define-type
+           #:define-list
            #:define-map
            #:enum
            #:enum-value
@@ -21,6 +20,9 @@
            #:define-service
            #:define-operation))
 (in-package #:smithy/sdk)
+
+(defmacro define-type (name lisp-type)
+  `(deftype ,name () ,lisp-type))
 
 (defmacro define-list (name &key member)
   `(progn
@@ -103,7 +105,7 @@
        (assert (xor ,@(mapcar (lambda (member)
                                 (symbolicate (first member) :-specified-p))
                               members)))
-       (make-instance ',name (first args) (or (second args) shape:unit)))))
+       (make-instance ',name (first args) (second args)))))
 
 (defclass smithy-structure-metaclass (standard-class)
   ((shape-name :initarg :shape-name)))
@@ -118,11 +120,11 @@
 (defmethod c2mop:validate-superclass ((class smithy-structure-metaclass) (super standard-class))
   t)
 
-(defmacro define-structure (name superclasses direct-slots &rest options)
+(defmacro define-structure ((name shape-name) superclasses &body direct-slots)
   `(defclass ,name (,@superclasses smithy-structure)
      ,direct-slots
      (:metaclass smithy-structure-metaclass)
-     ,@options))
+     (:shape-name ,shape-name)))
 
 (defclass smithy-input-metaclass (smithy-structure-metaclass) ())
 (defclass smithy-input (smithy-structure) ())
@@ -181,7 +183,7 @@
   `(progn
      (defparameter *service*
        (make-instance 'service
-                      :name ,name
+                      :name ',name
                       ,@args))
      ',name))
 
