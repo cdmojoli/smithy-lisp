@@ -124,7 +124,22 @@
 (defclass smithy-structure () ())
 
 (defclass structure-member-class (c2mop:standard-direct-slot-definition)
-  ((member-name :initarg :member-name)))
+  ((member-name :initarg :member-name)
+   (target-type :initarg :target-type)
+   (required :initarg :required
+             :initform nil)))
+
+(defmethod initialize-instance ((member structure-member-class) &rest args
+                                &key name initargs initform required
+                                &allow-other-keys)
+  (unless initargs
+    (setf (getf args :initargs) (list (make-keyword name))))
+  (unless initform
+    (setf (getf args :initform)
+          (if required
+              `(error "~S is required" ,(first (getf args :initargs)))
+              nil)))
+  (apply #'call-next-method member args))
 
 (defmethod c2mop:direct-slot-definition-class ((class smithy-structure-metaclass) &key &allow-other-keys)
   'structure-member-class)
@@ -171,7 +186,7 @@
           value))))))
 
 (defun member-slot-type (member-slot)
-  (let ((type (c2mop:slot-definition-type member-slot)))
+  (let ((type (slot-value member-slot 'target-type)))
     (cond
       ((subtypep type '(or string integer float boolean))
        type)
@@ -181,7 +196,7 @@
 
 (defun slot-simple-value (object member-slot)
   (get-value-by-type (slot-value object (c2mop:slot-definition-name member-slot))
-                     (c2mop:slot-definition-type member-slot)))
+                     (slot-value member-slot 'target-type)))
 
 (defclass smithy-input-metaclass (smithy-structure-metaclass) ())
 (defclass smithy-input (smithy-structure) ())

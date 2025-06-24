@@ -68,13 +68,9 @@
                      (let* ((member-name (shape:member-name member))
                             (column-name (util:shape-name->symbol member-name)))
                        `(,column-name
-                         :type ,(spec:shape-id->type (shape:reference-target member))
-                         :initarg ,(make-keyword column-name)
-                         :initform ,(if (or (trait:required member)
-                                            (and (trait:input shape)
-                                                 (trait:http-label member)))
-                                        `(error "~S is required" ,(make-keyword column-name))
-                                        nil)
+                         :target-type ,(spec:shape-id->type (shape:reference-target member))
+                         ,@(when (trait:required member)
+                             '(:required t))
                          :member-name ,member-name
                          ,@(and (trait:input shape)
                                 (trait:http-label member)
