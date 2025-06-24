@@ -337,10 +337,15 @@
                                               http-query-slots)))
        (remove-if-not #'cdr
                       (mapcar (lambda (slot)
-                                (cons (slot-value slot 'member-name)
-                                      (serialize:to-string
-                                       (slot-simple-value input slot)
-                                       (member-slot-type slot))))
+                                (let ((value (serialize:to-string
+                                              (slot-simple-value input slot)
+                                              (member-slot-type slot))))
+                                  (cons (slot-value slot 'member-name)
+                                        (typecase value
+                                          (list
+                                           (format nil "~{~A~^, ~}" value))
+                                          (otherwise
+                                           value)))))
                               http-header-slots))))))
 
 (defmacro define-operation (name &key input output errors method uri code
