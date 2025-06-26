@@ -305,9 +305,15 @@
          (http-query-slots (remove-if-not (lambda (slot)
                                             (slot-value slot 'http-query))
                                           slots))
+         (http-query-params-slot (find-if (lambda (slot)
+                                            (slot-value slot 'http-query-params))
+                                          slots))
          (http-header-slots (remove-if-not (lambda (slot)
                                              (slot-value slot 'http-header))
-                                           slots)))
+                                           slots))
+         (http-prefix-headers-slot (find-if (lambda (slot)
+                                              (slot-value slot 'http-prefix-headers))
+                                            slots)))
     (with-slots (method uri) operation
       (values
        method
@@ -318,35 +324,50 @@
                                                             (slot-value input (c2mop:slot-definition-name slot))))
                                                          http-label-slots))
                       :query
-                      (remove-if-not #'cdr
-                                     (mappend (lambda (slot)
-                                                (let ((value (serialize:to-string
-                                                              (slot-simple-value input slot)
-                                                              (member-slot-type slot))))
-                                                  (typecase value
-                                                    (list
-                                                     (mapcar (lambda (v)
-                                                               (cons
+                      (if http-query-params-slot
+                          (mappend
+                           (lambda (kv)
+                             (if (listp (cdr kv))
+                                 (mapcar (lambda (v) (cons (car kv) v)) (cdr kv))
+                                 (list kv)))
+                           (slot-value input (c2mop:slot-definition-name http-query-params-slot)))
+                          (remove-if-not #'cdr
+                                         (mappend (lambda (slot)
+                                                    (let ((value (serialize:to-string
+                                                                  (slot-simple-value input slot)
+                                                                  (member-slot-type slot))))
+                                                      (typecase value
+                                                        (list
+                                                         (mapcar (lambda (v)
+                                                                   (cons
+                                                                    (slot-value slot 'http-query)
+                                                                    v))
+                                                                 value))
+                                                        (otherwise
+                                                         (list (cons
                                                                 (slot-value slot 'http-query)
-                                                                v))
-                                                             value))
-                                                    (otherwise
-                                                     (list (cons
-                                                            (slot-value slot 'http-query)
-                                                            value))))))
-                                              http-query-slots)))
-       (remove-if-not #'cdr
-                      (mapcar (lambda (slot)
-                                (let ((value (serialize:to-string
-                                              (slot-simple-value input slot)
-                                              (member-slot-type slot))))
-                                  (cons (slot-value slot 'member-name)
-                                        (typecase value
-                                          (list
-                                           (format nil "~{~A~^, ~}" value))
-                                          (otherwise
-                                           value)))))
-                              http-header-slots))))))
+                                                                value))))))
+                                                  http-query-slots))))
+       (if http-prefix-headers-slot
+           (let ((header-prefix (slot-value http-prefix-headers-slot 'http-prefix-headers))
+                 (value
+                   (slot-value input (c2mop:slot-definition-name http-prefix-headers-slot))))
+             (mapcar (lambda (kv)
+                       (cons (format nil "~(~A~A~)" header-prefix (car kv))
+                             (cdr kv)))
+                     value))
+           (remove-if-not #'cdr
+                          (mapcar (lambda (slot)
+                                    (let ((value (serialize:to-string
+                                                  (slot-simple-value input slot)
+                                                  (member-slot-type slot))))
+                                      (cons (slot-value slot 'member-name)
+                                            (typecase value
+                                              (list
+                                               (format nil "~{~A~^, ~}" value))
+                                              (otherwise
+                                               value)))))
+                                  http-header-slots)))))))
 
 (defmacro define-operation (name &key input output errors method uri code
                                    checksum-required
