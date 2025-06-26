@@ -15,7 +15,7 @@
                               (declare (ignore match registers))
                               (let* ((greedy (char= #\+ (aref var (1- (length var)))))
                                      (var (if greedy
-                                              (subseq var 0 (- (length var) 2))
+                                              (subseq var 0 (- (length var) 1))
                                               var))
                                      (value
                                        (cdr (or (assoc var data :test 'equal)
