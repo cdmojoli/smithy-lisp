@@ -361,7 +361,7 @@
                                     (let ((value (serialize:to-string
                                                   (slot-simple-value input slot)
                                                   (member-slot-type slot))))
-                                      (cons (slot-value slot 'member-name)
+                                      (cons (slot-value slot 'http-header)
                                             (typecase value
                                               (list
                                                (format nil "~{~A~^, ~}" value))
