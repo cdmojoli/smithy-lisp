@@ -47,8 +47,12 @@
   :pathname "src"
   :serial t
   :components
-  ((:file "uri")
-   (:file "serialization")
+  ((:module "sdk-subpackages"
+    :pathname "sdk"
+    :components
+    ((:file "utils")
+     (:file "shapes")
+     (:file "operation")))
    (:file "sdk")))
 
 (defsystem "smithy/tests"

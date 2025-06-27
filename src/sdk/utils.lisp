@@ -1,11 +1,14 @@
-(defpackage #:smithy/uri
+(defpackage #:smithy/sdk/utils
   (:use #:cl)
+  (:import-from #:alexandria
+                #:ensure-car)
   (:import-from #:split-sequence
                 #:split-sequence)
   (:import-from #:cl-ppcre)
   (:import-from #:quri)
-  (:export #:apply-uri-pattern))
-(in-package #:smithy/uri)
+  (:export #:apply-uri-pattern
+           #:to-string))
+(in-package #:smithy/sdk/utils)
 
 (defun apply-uri-pattern (uri data)
   (values
@@ -25,3 +28,19 @@
                                             (mapcar #'quri:url-encode (split-sequence #\/ value)))
                                     (quri:url-encode value))))
                             :simple-calls t)))
+
+(defun to-string (value type)
+  (case (ensure-car type)
+    (boolean
+     (if value
+         "true"
+         "false"))
+    (list
+     (mapcar (lambda (el)
+               (to-string el (second type)))
+             value))
+    (otherwise
+     (when value
+       (etypecase value
+         ((or string integer) (princ-to-string value))
+         (float (format nil "~F" value)))))))
