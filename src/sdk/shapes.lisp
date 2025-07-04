@@ -6,6 +6,8 @@
                 #:make-keyword
                 #:mappend
                 #:ensure-car)
+  (:local-nicknames
+   (#:util #:smithy/sdk/utils))
   (:export #:define-type
            #:define-list
            #:define-map
@@ -23,6 +25,9 @@
            #:define-service
 
            #:interface-slots
+           #:http-label-values
+           #:http-query-values
+           #:http-header-values
            #:input-member-http-label
            #:output-http-response-code
            #:member-http-query
@@ -32,7 +37,9 @@
            #:member-http-payload
            #:member-name
            #:member-slot-type
-           #:slot-simple-value))
+           #:slot-simple-value
+           #:service-protocol
+           #:service-endpoint-prefix))
 (in-package #:smithy/sdk/shapes)
 
 (defmacro define-type (name lisp-type &key media-type)
@@ -241,6 +248,92 @@
             (when superclasses
               (mappend #'interface-slots superclasses)))))
 
+(defun http-label-values (input)
+  (check-type input smithy-input)
+  (mapcar (lambda (slot)
+            (cons
+             (member-name slot)
+             (slot-value input (c2mop:slot-definition-name slot))))
+          (remove-if-not
+           #'input-member-http-label
+           (interface-slots (class-of input)))))
+
+(defun map->query-params (alist)
+  "Convert a map to an alist as query params that has multiple values.
+The map's values must be strings or lists of strings."
+  (mappend (lambda (kv)
+             (if (listp (cdr kv))
+                 (mapcar (lambda (v) (cons (car kv) v)) (cdr kv))
+                 (list kv)))
+           alist))
+
+(defun http-query-values (interface)
+  (check-type interface (or smithy-input smithy-output))
+  (let* ((slots (interface-slots (class-of interface)))
+         (http-query-params-slot (find-if #'member-http-query-params
+                                          slots))
+         (http-query-slots (unless http-query-params-slot
+                             (remove-if-not #'member-http-query
+                                            slots))))
+    (cond
+      (http-query-params-slot
+       (map->query-params
+        (slot-value interface (c2mop:slot-definition-name http-query-params-slot))))
+      (t
+       (mappend (lambda (slot)
+                  (let* ((value (slot-value interface (c2mop:slot-definition-name slot)))
+                         (value (if (eq (member-slot-type slot) 'enum)
+                                    (enum-value (member-target-type slot) value)
+                                    value))
+                         (value (util:to-string value (member-slot-type slot))))
+                    (when value
+                      (typecase value
+                        ;; list is a list as map won't come here.
+                        (list
+                         (mapcar (lambda (v)
+                                   (cons
+                                    (member-http-query slot)
+                                    v))
+                                 value))
+                        (otherwise
+                         (list (cons
+                                (member-http-query slot)
+                                value)))))))
+                http-query-slots)))))
+
+(defun http-header-values (interface)
+  (check-type interface (or smithy-input smithy-output))
+  (let* ((slots (interface-slots (class-of interface)))
+         (http-prefix-headers-slot (find-if #'member-http-prefix-headers
+                                            slots))
+         (http-header-slots (unless http-prefix-headers-slot
+                              (remove-if-not #'member-http-header
+                                             slots))))
+    (cond
+      (http-prefix-headers-slot
+       (let ((header-prefix (member-http-prefix-headers http-prefix-headers-slot))
+             (value
+               (slot-value interface (c2mop:slot-definition-name http-prefix-headers-slot))))
+         (mapcar (lambda (kv)
+                   (cons (format nil "~(~A~A~)" header-prefix (car kv))
+                         (cdr kv)))
+                 value)))
+      (t
+       (mappend (lambda (slot)
+                  (let* ((value (slot-value interface (c2mop:slot-definition-name slot)))
+                         (value (if (eq (member-slot-type slot) 'enum)
+                                    (enum-value (member-target-type slot) value)
+                                    value))
+                         (value (util:to-string value (member-slot-type slot))))
+                    (when value
+                      (list
+                       (cons (member-http-header slot)
+                             (typecase value
+                               (cons (format nil "~{~A~^, ~}" value))
+                               (otherwise
+                                value)))))))
+                http-header-slots)))))
+
 (defclass smithy-output-metaclass (smithy-input-metaclass) ())
 (defclass smithy-output (smithy-structure) ())
 
@@ -281,9 +374,11 @@
    (arn-namespace :initarg :arn-namespace)
    (cloud-trail-event-source :initarg :cloud-trail-event-source)
    (doc-id :initarg :doc-id)
-   (endpoint-prefix :initarg :endpoint-prefix)
+   (endpoint-prefix :initarg :endpoint-prefix
+                    :accessor service-endpoint-prefix)
    (auth :initarg :auth)
-   (protocol :initarg :protocol)))
+   (protocol :initarg :protocol
+             :accessor service-protocol)))
 
 (defmacro define-service (name &rest args &key version sdk-id cloud-formation-name arn-namespace cloud-trail-event-source doc-id endpoint-prefix auth protocol)
   (declare (ignore version sdk-id cloud-formation-name arn-namespace cloud-trail-event-source doc-id endpoint-prefix auth protocol))
