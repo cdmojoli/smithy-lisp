@@ -6,6 +6,8 @@
                 #:mappend
                 #:ensure-car
                 #:with-gensyms)
+  (:local-nicknames
+   (#:assoc #:assoc-utils))
   (:export #:trait
            #:trait-name
            #:with-traits
@@ -32,12 +34,13 @@
 
 (defvar *type-converters* (make-hash-table :test 'eq))
 
-(defun not-null (v)
-  (not (null v)))
+(defun always-true (v)
+  (declare (ignore v))
+  t)
 
 (defun type-converter (type)
   (cond
-    ((eq type 'boolean) 'not-null)
+    ((eq type 'boolean) 'always-true)
     ((or (eq type 'string)
          (eq type 't)
          (eq type 'list)
@@ -84,7 +87,7 @@
                                                                    (declare (ignore required))
                                                                    `(,(make-keyword name)
                                                                      (funcall ',(type-converter (ensure-car type))
-                                                                              (gethash ,attr-name obj)))))
+                                                                              (assoc:aget obj ,attr-name)))))
                                                                members)))))
                                           (if vectorp
                                               `(lambda (obj)

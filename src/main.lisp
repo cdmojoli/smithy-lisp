@@ -1,10 +1,10 @@
 (defpackage #:smithy
   (:use #:cl)
-  (:import-from #:yason)
   (:local-nicknames
    (#:spec #:smithy/spec)
    (#:codegen #:smithy/codegen)
    (#:shape #:smithy/shapes)
+   (#:json #:smithy/json)
    (#:util #:smithy/utils))
   (:export #:codegen))
 (in-package #:smithy)
@@ -26,16 +26,10 @@
                                 model-dir))
                         (uiop:subdirectories models-dir))))))
 
-(defun json-parse (input)
-  (let ((yason:*parse-json-arrays-as-vectors* t)
-        (yason:*parse-json-booleans-as-symbols* t)
-        (yason:*parse-object-as* :hash-table))
-    (yason:parse input)))
-
 (defun read-aws-model (json-file)
   (check-type json-file pathname)
   (assert (uiop:file-exists-p json-file))
-  (spec:read-spec (json-parse json-file)))
+  (spec:read-spec (json:parse json-file)))
 
 (defun sort-shape-specs (shape-specs)
   (labels ((shape-deps (shape)

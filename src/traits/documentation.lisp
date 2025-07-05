@@ -2,7 +2,8 @@
   (:use #:cl)
   (:shadow #:documentation)
   (:local-nicknames
-   (#:trait #:smithy/traits/base))
+   (#:trait #:smithy/traits/base)
+   (#:assoc #:assoc-utils))
   (:export #:deprecated
            #:documentation
            #:examples
@@ -31,8 +32,8 @@
 (trait:define-type-converter error-example (object)
   (when object
     (make-error-example
-     :shape-id (gethash "shapeId" object)
-     :content (gethash "content" object))))
+     :shape-id (assoc:aget object "shapeId")
+     :content (assoc:aget object "content"))))
 
 (trait:define-trait (example "examples" documentation-trait t)
   (title "title" string)

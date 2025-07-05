@@ -1,0 +1,25 @@
+(defpackage #:smithy/json
+  (:use #:cl)
+  (:export #:parse
+           #:true
+           #:false))
+(in-package #:smithy/json)
+
+(defparameter true 'true)
+(defparameter false 'false)
+
+(defun parse-boolean (value)
+  (declare (type string value))
+  (cond
+    ((string= value "true"))
+    ((string= value "false"))
+    ((string= value "null") nil)
+    (t
+     (error "Invalid boolean: ~A" value))))
+
+(defun parse (input)
+  (let ((json:*json-array-type* 'vector)
+        (json:*boolean-handler* #'parse-boolean)
+        (json:*json-identifier-name-to-lisp* #'identity)
+        (json:*identifier-name-to-key* #'identity))
+    (json:decode-json-from-source input)))

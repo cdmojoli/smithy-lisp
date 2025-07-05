@@ -4,11 +4,13 @@
                "closer-mop"
                "split-sequence"
                "kebab"
-               "yason")
+               "cl-json"
+               "assoc-utils")
   :pathname "src"
   :serial t
   :components
   ((:file "utils")
+   (:file "json")
    (:module "traits-subpackages"
     :pathname "traits"
     :components
@@ -44,7 +46,8 @@
                "closer-mop"
                "quri"
                "cl-ppcre"
-               "local-time")
+               "local-time"
+               "cl-json")
   :pathname "src"
   :serial t
   :components

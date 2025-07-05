@@ -4,7 +4,8 @@
   (:local-nicknames
    (#:util #:smithy/utils)
    (#:trait #:smithy/traits)
-   (#:shape #:smithy/shapes))
+   (#:shape #:smithy/shapes)
+   (#:assoc #:assoc-utils))
   (:export #:*spec*
            #:read-spec
            #:shape-id->type))
@@ -12,9 +13,8 @@
 
 (defparameter *spec* nil)
 
-(defun read-traits (traits-hash)
-  (loop for trait-name being the hash-key of traits-hash
-          using (hash-value trait-info)
+(defun read-traits (traits)
+  (loop for (trait-name . trait-info) in traits
         for trait = (trait:find-trait trait-name)
         if trait
           collect (cons (trait:trait-name trait)
@@ -22,24 +22,22 @@
         else
           do (warn "Unsupported trait: ~A" trait-name)))
 
-(defun read-shape-members (members-hash)
-  (loop for member-name being the hash-key of members-hash
-          using (hash-value member-info)
-        collect (util:with-hash-values ((target "target")
-                                        (traits "traits")) member-info
+(defun read-shape-members (members)
+  (loop for (member-name . member-info) in members
+        collect (assoc:with-keys ((target "target")
+                                  (traits "traits")) member-info
                   (make-instance 'shape:aggregate-type-member
                                  :name member-name
                                  :target target
                                  :traits (and traits
                                               (read-traits traits))))))
 
-(defun read-reference (hash)
-  (check-type hash hash-table)
-  (util:with-hash-values ((target "target")
-                          (traits "traits"))
-                         hash
+(defun read-reference (object)
+  (check-type object assoc:alist)
+  (assoc:with-keys ((target "target")
+                    (traits "traits")) object
     (check-type target string)
-    (check-type traits (or null hash-table))
+    (check-type traits assoc:alist)
     (shape:make-reference :target target
                           :traits (and traits
                                        (read-traits traits)))))
@@ -58,9 +56,9 @@
            (push (cons (kebab:to-pascal-case (symbol-name symb)) symb)
                  shape-classes)))))))
 
-(defun read-shape (shape-hash)
-  (check-type shape-hash hash-table)
-  (let* ((type (gethash "type" shape-hash))
+(defun read-shape (shape)
+  (check-type shape assoc:alist)
+  (let* ((type (assoc:aget shape "type"))
          (shape-class (cdr (assoc type *shape-type-map* :test 'string-equal))))
     (unless shape-class
       (warn "Unsupported shape type: ~A" type)
@@ -70,49 +68,44 @@
               ((subtypep shape-class 'shape:primitive-type)
                (make-instance shape-class))
               ((subtypep shape-class 'shape:aggregate-type)
-               (util:with-hash-values ((members "members")
-                                       (mixins "mixins"))
-                                      shape-hash
-                 (check-type members hash-table)
+               (assoc:with-keys ((members "members")
+                                 (mixins "mixins")) shape
+                 (check-type members assoc:alist)
                  (check-type mixins (or vector null))
 
                  (make-instance shape-class
                                 :members (read-shape-members members)
                                 :mixins (map 'list #'read-reference mixins))))
               ((eq shape-class 'shape:list)
-               (util:with-hash-values ((member "member"))
-                                      shape-hash
-                 (check-type member hash-table)
+               (assoc:with-keys ((member "member")) shape
+                 (check-type member assoc:alist)
                  (make-instance 'shape:list
                                 :member (read-reference member))))
               ((eq shape-class 'shape:map)
-               (util:with-hash-values ((key "key")
-                                       (value "value"))
-                                      shape-hash
-                 (check-type key hash-table)
-                 (check-type value (or hash-table null))
+               (assoc:with-keys ((key "key")
+                                 (value "value")) shape
+                 (check-type key assoc:alist)
+                 (check-type value assoc:alist)
                  (apply #'make-instance 'shape:map
                         :key (read-reference key)
                         (and value
                              (list :value (read-reference value))))))
               ((eq shape-class 'shape:operation)
-               (util:with-hash-values ((input "input")
-                                       (output "output")
-                                       (errors "errors"))
-                                      shape-hash
-                 (check-type input hash-table)
-                 (check-type output hash-table)
+               (assoc:with-keys ((input "input")
+                                 (output "output")
+                                 (errors "errors")) shape
+                 (check-type input assoc:alist)
+                 (check-type output assoc:alist)
                  (check-type errors (or null vector))
                  (make-instance 'shape:operation
                                 :input (read-reference input)
                                 :output (read-reference output)
                                 :errors (map 'list #'read-reference errors))))
               ((eq shape-class 'shape:service)
-               (util:with-hash-values ((version "version")
-                                       (operations "operations")
-                                       (errors "errors")
-                                       (traits "traits"))
-                                      shape-hash
+               (assoc:with-keys ((version "version")
+                                 (operations "operations")
+                                 (errors "errors")
+                                 (traits "traits")) shape
                  (check-type version (or string null))
                  (check-type operations (or vector null))
                  (check-type errors (or vector null))
@@ -126,16 +119,14 @@
                ;; Shouldn't be here
                (error "Unknown class: ~S" shape-class)))))
       (setf (shape:traits shape-obj)
-            (and (gethash "traits" shape-hash)
-                 (read-traits (gethash "traits" shape-hash))))
+            (and (assoc:aget shape "traits")
+                 (read-traits (assoc:aget shape "traits"))))
       shape-obj)))
 
 (defun read-spec (object)
-  (check-type object hash-table)
-  (util:with-hash-values ((shapes "shapes"))
-                         object
-    (loop for shape-name being the hash-key of shapes
-            using (hash-value shape-info)
+  (check-type object list)
+  (assoc:with-keys ((shapes "shapes")) object
+    (loop for (shape-name . shape-info) in shapes
           collect (list shape-name (read-shape shape-info)))))
 
 (defun shape-id->type (shape-id)
