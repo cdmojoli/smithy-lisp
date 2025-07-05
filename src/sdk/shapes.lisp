@@ -5,7 +5,8 @@
                 #:symbolicate
                 #:make-keyword
                 #:mappend
-                #:ensure-car)
+                #:ensure-car
+                #:disjoin)
   (:local-nicknames
    (#:util #:smithy/sdk/utils))
   (:export #:define-type
@@ -28,13 +29,7 @@
            #:http-label-values
            #:http-query-values
            #:http-header-values
-           #:input-member-http-label
-           #:output-http-response-code
-           #:member-http-query
-           #:member-http-query-params
-           #:member-http-header
-           #:member-http-prefix-headers
-           #:member-http-payload
+           #:http-payload-slots
            #:member-name
            #:member-slot-type
            #:service-protocol
@@ -308,6 +303,17 @@ The map's values must be strings or lists of strings."
                                (otherwise
                                 value)))))))
                 http-header-slots)))))
+
+(defun http-payload-slots (interface)
+  (check-type interface (or smithy-input smithy-output))
+  (or (find-if #'member-http-payload
+               (c2mop:class-direct-slots (class-of interface)))
+      (remove-if (disjoin #'input-member-http-label
+                          #'member-http-query
+                          #'member-http-query-params
+                          #'member-http-prefix-headers
+                          #'member-http-header)
+                 (interface-slots (class-of interface)))))
 
 (defclass smithy-output-metaclass (smithy-input-metaclass) ())
 (defclass smithy-output (smithy-structure) ())
