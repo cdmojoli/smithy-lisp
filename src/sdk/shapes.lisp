@@ -161,10 +161,12 @@
   t)
 
 (defmacro define-structure (name superclasses direct-slots &rest options)
-  `(defclass ,name (,@superclasses smithy-structure)
-     ,direct-slots
-     (:metaclass smithy-structure-metaclass)
-     ,@options))
+  `(progn
+     (setf (get ',name :smithy-type) 'smithy-structure)
+     (defclass ,name (,@superclasses smithy-structure)
+       ,direct-slots
+       (:metaclass smithy-structure-metaclass)
+       ,@options)))
 
 (defclass interface-member-class (structure-member-class)
   ((http-query :initarg :http-query
@@ -200,10 +202,12 @@
   'input-member-class)
 
 (defmacro define-input (name superclasses direct-slots &rest options)
-  `(defclass ,name (,@superclasses smithy-input)
-     ,direct-slots
-     (:metaclass smithy-input-metaclass)
-     ,@options))
+  `(progn
+     (setf (get ',name :smithy-type) 'smithy-input)
+     (defclass ,name (,@superclasses smithy-input)
+       ,direct-slots
+       (:metaclass smithy-input-metaclass)
+       ,@options)))
 
 (defun interface-slots (interface-class)
   (let ((superclasses
@@ -324,10 +328,12 @@ The map's values must be strings or lists of strings."
   'output-member-class)
 
 (defmacro define-output (name superclasses direct-slots &rest options)
-  `(defclass ,name (,@superclasses smithy-output)
-     ,direct-slots
-     (:metaclass smithy-output-metaclass)
-     ,@options))
+  `(progn
+     (setf (get ',name :smithy-type) 'smithy-output)
+     (defclass ,name (,@superclasses smithy-output)
+       ,direct-slots
+       (:metaclass smithy-output-metaclass)
+       ,@options)))
 
 (defclass smithy-error-metaclass (smithy-input-metaclass)
   ((error-code :initarg :error-code)))
@@ -339,10 +345,12 @@ The map's values must be strings or lists of strings."
   'error-member-class)
 
 (defmacro define-error (name superclasses direct-slots &rest options)
-  `(defclass ,name (,@superclasses smithy-error)
-     ,direct-slots
-     (:metaclass smithy-error-metaclass)
-     ,@options))
+  `(progn
+     (setf (get ',name :smithy-type) 'smithy-error)
+     (defclass ,name (,@superclasses smithy-error)
+       ,direct-slots
+       (:metaclass smithy-error-metaclass)
+       ,@options)))
 
 (defclass service ()
   ((name :initarg :name)
