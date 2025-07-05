@@ -193,7 +193,7 @@
       ((subtypep type '(or string integer float boolean))
        type)
       (t
-       (or (ensure-car (get type :lisp-type))
+       (or (get type :lisp-type)
            type)))))
 
 (defclass smithy-input-metaclass (smithy-structure-metaclass) ())

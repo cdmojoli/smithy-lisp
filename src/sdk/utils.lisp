@@ -30,16 +30,18 @@
                             :simple-calls t)))
 
 (defun to-string (value type)
-  (case (ensure-car type)
-    (boolean
+  (cond
+    ((subtypep type 'boolean)
      (if value
          "true"
          "false"))
-    (list
+    ((eq (ensure-car type) 'list)
      (mapcar (lambda (el)
                (to-string el (second type)))
              value))
-    (otherwise
+    ((eq (ensure-car type) 'map)
+     (error "Map can't be converted into a string"))
+    (t
      (when value
        (etypecase value
          ((or string integer) (princ-to-string value))
