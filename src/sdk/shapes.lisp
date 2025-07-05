@@ -8,6 +8,7 @@
                 #:ensure-car
                 #:disjoin)
   (:local-nicknames
+   (#:type #:smithy/sdk/smithy-types)
    (#:util #:smithy/sdk/utils))
   (:export #:define-type
            #:define-list
@@ -31,22 +32,22 @@
            #:http-header-values
            #:http-payload-slots
            #:member-name
-           #:member-slot-type
            #:service-protocol
            #:service-endpoint-prefix))
 (in-package #:smithy/sdk/shapes)
 
-(defmacro define-type (name lisp-type &key media-type)
-  `(progn
-     (deftype ,name () ,lisp-type)
-     (setf (get ',name :lisp-type) ,lisp-type)
-     ,@(when media-type
-         `((setf (get ',name :media-type) ,media-type)))))
+(defmacro define-type (name smithy-type &key media-type)
+  (let ((lisp-type (type:lisp-type smithy-type)))
+    `(progn
+       (deftype ,name () ',lisp-type)
+       (setf (get ',name :smithy-type) ',smithy-type)
+       ,@(when media-type
+           `((setf (get ',name :media-type) ,media-type))))))
 
 (defmacro define-list (name &key member)
   `(progn
      (deftype ,name () 'list)
-     (setf (get ',name :lisp-name) '(list ,member))
+     (setf (get ',name :smithy-type) '(type:list ,member))
      (defun ,name (members) ;; TODO: Custom condition
        ,(if member
             `(assert (every (lambda (member)
@@ -58,8 +59,8 @@
 
 (defmacro define-map (name &key key value)
   `(progn
-     (deftype ,name () 'list)
-     (setf (get ',name :lisp-name) '(map ,key ,value))
+     (deftype ,name () 'list) ;; alist
+     (setf (get ',name :smithy-type) '(type:map ,key ,value))
      (defun ,name (alist)
        ;; TODO: Custom condition
        (assert (every (lambda (kv)
@@ -83,7 +84,7 @@
              `(or ,@mixins
                   (member ,@(mapcar #'car members)))
              `(member ,@(mapcar #'car members))))
-     (setf (get ',name :lisp-type) 'enum)
+     (setf (get ',name :smithy-type) 'type:enum)
      (defmethod enum ((id (eql ',name)) value)
        (cond
          ,@(mapcar (lambda (member)
@@ -182,14 +183,10 @@
                  :initform nil
                  :accessor member-http-payload)))
 
-(defun member-slot-type (member-slot)
+(defun member-smithy-type (member-slot)
   (let ((type (member-target-type member-slot)))
-    (cond
-      ((subtypep type '(or string integer float boolean))
-       type)
-      (t
-       (or (get type :lisp-type)
-           type)))))
+    (or (get type :smithy-type)
+        type)))
 
 (defclass smithy-input-metaclass (smithy-structure-metaclass) ())
 (defclass smithy-input (smithy-structure) ())
@@ -252,10 +249,10 @@ The map's values must be strings or lists of strings."
       (t
        (mappend (lambda (slot)
                   (let* ((value (slot-value interface (c2mop:slot-definition-name slot)))
-                         (value (if (eq (member-slot-type slot) 'enum)
+                         (value (if (eq (member-smithy-type slot) 'type:enum)
                                     (enum-value (member-target-type slot) value)
                                     value))
-                         (value (util:to-string value (member-slot-type slot))))
+                         (value (util:to-string value (member-smithy-type slot))))
                     (when value
                       (typecase value
                         ;; list is a list as map won't come here.
@@ -291,10 +288,10 @@ The map's values must be strings or lists of strings."
       (t
        (mappend (lambda (slot)
                   (let* ((value (slot-value interface (c2mop:slot-definition-name slot)))
-                         (value (if (eq (member-slot-type slot) 'enum)
+                         (value (if (eq (member-smithy-type slot) 'type:enum)
                                     (enum-value (member-target-type slot) value)
                                     value))
-                         (value (util:to-string value (member-slot-type slot))))
+                         (value (util:to-string value (member-smithy-type slot))))
                     (when value
                       (list
                        (cons (member-http-header slot)

@@ -6,6 +6,8 @@
                 #:split-sequence)
   (:import-from #:cl-ppcre)
   (:import-from #:quri)
+  (:local-nicknames
+   (#:type #:smithy/sdk/smithy-types))
   (:export #:apply-uri-pattern
            #:to-string))
 (in-package #:smithy/sdk/utils)
@@ -29,17 +31,18 @@
                                     (quri:url-encode value))))
                             :simple-calls t)))
 
-(defun to-string (value type)
+(defun to-string (value smithy-type)
   (cond
-    ((subtypep type 'boolean)
+    ((or (eq smithy-type 'type:boolean)
+         (subtypep smithy-type 'boolean))
      (if value
          "true"
          "false"))
-    ((eq (ensure-car type) 'list)
+    ((eq (ensure-car smithy-type) 'type:list)
      (mapcar (lambda (el)
-               (to-string el (second type)))
+               (to-string el (second smithy-type)))
              value))
-    ((eq (ensure-car type) 'map)
+    ((eq (ensure-car smithy-type) 'type:map)
      (error "Map can't be converted into a string"))
     (t
      (when value

@@ -149,11 +149,9 @@
            (let ((shape (second (assoc shape-id *spec* :test 'equal))))
              (cond
                (shape
-                (or (shape:shape-lisp-type shape)
-                    (util:shape-name->symbol shape-name)))
+                (util:shape-name->symbol shape-name))
                (t
                 (let ((shape-class-name (cdr (assoc shape-name *shape-type-map* :test 'equal))))
-                  (or (and shape-class-name
-                           (shape:shape-lisp-type (make-instance shape-class-name)))
+                  (or shape-class-name
                       (error "Unsupported shape-id: ~S" shape-id))))))
            (util:shape-name->symbol shape-name))))))

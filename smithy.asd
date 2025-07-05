@@ -43,14 +43,16 @@
   :depends-on ("alexandria"
                "closer-mop"
                "quri"
-               "cl-ppcre")
+               "cl-ppcre"
+               "local-time")
   :pathname "src"
   :serial t
   :components
   ((:module "sdk-subpackages"
     :pathname "sdk"
     :components
-    ((:file "utils")
+    ((:file "smithy-types")
+     (:file "utils")
      (:file "shapes")
      (:file "operation")))
    (:file "sdk")))

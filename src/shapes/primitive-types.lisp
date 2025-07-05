@@ -1,10 +1,19 @@
 (defpackage #:smithy/shapes/primitive-types
   (:use #:cl)
-  (:shadow #:string
-           #:boolean
-           #:byte
-           #:integer
-           #:float)
+  (:shadowing-import-from #:smithy/sdk/smithy-types
+                          #:string
+                          #:boolean
+                          #:timestamp
+                          #:blob
+                          #:document
+                          #:byte
+                          #:short
+                          #:integer
+                          #:big-integer
+                          #:long
+                          #:float
+                          #:double
+                          #:big-decimal)
   (:local-nicknames
    (#:base #:smithy/shapes/base))
   (:export #:primitive-type
@@ -32,32 +41,19 @@
 
 (defclass primitive-type (base:shape) ())
 
-(defclass string (primitive-type) ()
-  (:default-initargs :lisp-type 'cl:string))
-(defclass boolean (primitive-type) ()
-  (:default-initargs :lisp-type 'cl:boolean))
-(defclass timestamp (primitive-type) ()
-  (:default-initargs :lisp-type 'cl:string))
-(defclass blob (primitive-type) ()
-  (:default-initargs :lisp-type '(cl:vector (cl:unsigned-byte 8))))
-(defclass document (primitive-type) ()
-  (:default-initargs :lisp-type 'cl:t))
-(defclass byte (primitive-type) ()
-  (:default-initargs :lisp-type 'cl:fixnum))
-(defclass short (primitive-type) ()
-  (:default-initargs :lisp-type 'cl:fixnum))
-(defclass integer (primitive-type) ()
-  (:default-initargs :lisp-type 'cl:integer))
-(defclass big-integer (primitive-type) ()
-  (:default-initargs :lisp-type 'cl:integer))
-(defclass long (primitive-type) ()
-  (:default-initargs :lisp-type 'cl:integer))
-(defclass float (primitive-type) ()
-  (:default-initargs :lisp-type 'cl:single-float))
-(defclass double (primitive-type) ()
-  (:default-initargs :lisp-type 'cl:double-float))
-(defclass big-decimal (primitive-type) ()
-  (:default-initargs :lisp-type 'cl:double-float))
+(defclass string (primitive-type) ())
+(defclass boolean (primitive-type) ())
+(defclass timestamp (primitive-type) ())
+(defclass blob (primitive-type) ())
+(defclass document (primitive-type) ())
+(defclass byte (primitive-type) ())
+(defclass short (primitive-type) ())
+(defclass integer (primitive-type) ())
+(defclass big-integer (primitive-type) ())
+(defclass long (primitive-type) ())
+(defclass float (primitive-type) ())
+(defclass double (primitive-type) ())
+(defclass big-decimal (primitive-type) ())
 
 ;; Prelude
 (defclass primitive-boolean (boolean) ())

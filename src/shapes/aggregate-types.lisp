@@ -30,8 +30,7 @@
   (append (mappend #'base:shape-dependencies (members shape))
           (mappend #'base:shape-dependencies (mixins shape))))
 
-(defclass enum (aggregate-type) ()
-  (:default-initargs :lisp-type 'cl:keyword))
+(defclass enum (aggregate-type) ())
 (defclass string-enum (enum) ())
 (defclass int-enum (enum) ())
 

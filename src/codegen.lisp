@@ -18,7 +18,7 @@
 
 (defmethod codegen-shape (shape-id (shape shape:primitive-type))
   `(sdk:define-type ,(util:shape-id->symbol shape-id)
-       ',(shape:shape-lisp-type shape)
+       ,(class-name (class-of shape))
      ,@(and (trait:media-type shape)
             `(:media-type ,(trait:media-type shape)))))
 

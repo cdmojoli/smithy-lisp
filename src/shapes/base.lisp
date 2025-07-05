@@ -5,7 +5,6 @@
   (:import-from #:smithy/traits
                 #:traits)
   (:export #:shape
-           #:shape-lisp-type
            #:traits
            #:reference
            #:reference-target
@@ -16,10 +15,7 @@
            #:shape-dependencies))
 (in-package #:smithy/shapes/base)
 
-(defclass shape (trait:with-traits)
-  ((lisp-type :initarg :lisp-type
-              :initform nil
-              :reader shape-lisp-type)))
+(defclass shape (trait:with-traits) ())
 
 (defvar unit 'unit)
 (deftype unit () '(eql unit))
