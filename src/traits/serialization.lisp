@@ -8,7 +8,9 @@
            #:xml-name
            #:xml-flattened
            #:xml-attribute
-           #:xml-namespace))
+           #:xml-namespace
+           #:xml-namespace-uri
+           #:xml-namespace-prefix))
 (in-package #:smithy/traits/serialization)
 
 (defclass serialization-trait (trait:trait) ())

@@ -17,6 +17,7 @@
            #:enum-value
            #:define-enum
            #:define-union
+           #:union
            #:define-structure
            #:define-input
            #:define-output
@@ -27,11 +28,22 @@
            #:define-service
 
            #:interface-slots
+           #:structure-slots
            #:http-label-values
            #:http-query-values
            #:http-header-values
            #:http-payload-slots
+           #:structure-shape-name
            #:member-name
+           #:member-target-type
+           #:member-smithy-type
+           #:member-required-p
+           #:member-json-name
+           #:member-xml-name
+           #:member-xml-attribute-p
+           #:member-xml-flattened-p
+           #:member-xml-namespace
+           #:member-timestamp-format
            #:service-protocol
            #:service-endpoint-prefix))
 (in-package #:smithy/sdk/shapes)
@@ -105,6 +117,7 @@
 
 (defmacro define-union (name (&rest mixins) &body members)
   `(progn
+     (setf (get ',name :smithy-type) 'union)
      (defclass ,name (,@mixins)
        (,@(mapcar (lambda (member)
                     `(,(first member)
@@ -133,6 +146,9 @@
   ((shape-name :initarg :shape-name)))
 (defclass smithy-structure () ())
 
+(defun structure-shape-name (structure)
+  (slot-value (class-of structure) 'shape-name))
+
 (defclass structure-member-class (c2mop:standard-direct-slot-definition)
   ((member-name :initarg :member-name
                 :accessor member-name)
@@ -140,7 +156,25 @@
                 :accessor member-target-type)
    (required :initarg :required
              :initform nil
-             :accessor member-required-p)))
+             :accessor member-required-p)
+   (json-name :initarg :json-name
+              :initform nil
+              :accessor member-json-name)
+   (xml-name :initarg :xml-name
+             :initform nil
+             :accessor member-xml-name)
+   (xml-attribute :initarg :xml-attribute
+                  :initform nil
+                  :accessor member-xml-attribute-p)
+   (xml-flattened :initarg :xml-flattened
+                  :initform nil
+                  :accessor member-xml-flattened-p)
+   (xml-namespace :initarg :xml-namespace
+                  :initform nil
+                  :accessor member-xml-namespace)
+   (timestamp-format :initarg :timestamp-format
+                     :initform nil
+                     :accessor member-timestamp-format)))
 
 (defmethod initialize-instance ((member structure-member-class) &rest args
                                 &key name initargs initform required
@@ -167,6 +201,16 @@
        ,direct-slots
        (:metaclass smithy-structure-metaclass)
        ,@options)))
+
+(defun structure-slots (structure-class)
+  (let ((superclasses
+          (remove 'smithy-structure
+                  (c2mop:class-direct-superclasses structure-class)
+                  :key #'class-name
+                  :test 'eq)))
+    (append (c2mop:class-direct-slots structure-class)
+            (when superclasses
+              (mappend #'structure-slots superclasses)))))
 
 (defclass interface-member-class (structure-member-class)
   ((http-query :initarg :http-query

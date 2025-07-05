@@ -47,17 +47,23 @@
                "quri"
                "cl-ppcre"
                "local-time"
-               "cl-json")
+               "cl-json"
+               "cl-base64")
   :pathname "src"
   :serial t
   :components
-  ((:module "sdk-subpackages"
+  ((:file "json")
+   (:module "sdk-subpackages"
     :pathname "sdk"
     :components
     ((:file "smithy-types")
      (:file "utils")
      (:file "shapes")
-     (:file "operation")))
+     (:file "operation")
+     (:module "protocols"
+      :components
+      ((:file "base")
+       (:file "json")))))
    (:file "sdk")))
 
 (defsystem "smithy/tests"
