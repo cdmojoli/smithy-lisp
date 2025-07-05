@@ -37,7 +37,6 @@
            #:member-http-payload
            #:member-name
            #:member-slot-type
-           #:slot-simple-value
            #:service-protocol
            #:service-endpoint-prefix))
 (in-package #:smithy/sdk/shapes)
@@ -188,26 +187,6 @@
                  :initform nil
                  :accessor member-http-payload)))
 
-(defun get-value-by-type (value type)
-  (cond
-    ((subtypep type '(or string integer float boolean))
-     value)
-    (t
-     (let ((lisp-type (get type :lisp-type)))
-       (cond
-         ((and lisp-type
-               (subtypep lisp-type '(or string integer float boolean)))
-          value)
-         ((eq lisp-type 'enum)
-          (or (enum-value type value)
-              (error "Invalid value for ~S: ~S" type value)))
-         ((consp lisp-type)
-          (ecase (car lisp-type)
-            (list (mapcar (lambda (v) (get-value-by-type v (cdr lisp-type))) value))
-            (map value)))
-         (t
-          value))))))
-
 (defun member-slot-type (member-slot)
   (let ((type (member-target-type member-slot)))
     (cond
@@ -216,10 +195,6 @@
       (t
        (or (ensure-car (get type :lisp-type))
            type)))))
-
-(defun slot-simple-value (object member-slot)
-  (get-value-by-type (slot-value object (c2mop:slot-definition-name member-slot))
-                     (slot-value member-slot 'target-type)))
 
 (defclass smithy-input-metaclass (smithy-structure-metaclass) ())
 (defclass smithy-input (smithy-structure) ())
