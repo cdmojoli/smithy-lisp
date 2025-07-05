@@ -3,13 +3,18 @@
   (:import-from #:smithy/sdk/protocols/base
                 #:define-serialize-rule
                 #:serialize-data-as
-                #:protocol)
+                #:protocol
+                #:deserialize-output
+                #:deserialize-output-headers
+                #:deserialize-output-payload)
   (:import-from #:alexandria
-                #:mappend)
+                #:mappend
+                #:starts-with-subseq)
   (:local-nicknames
    (#:json #:smithy/json)
    (#:shape #:smithy/sdk/shapes)
-   (#:type #:smithy/sdk/smithy-types))
+   (#:type #:smithy/sdk/smithy-types)
+   (#:assoc #:assoc-utils))
   (:export #:json))
 (in-package #:smithy/sdk/protocols/json)
 
@@ -78,12 +83,12 @@
 (define-serialize-rule ((json json) shape:smithy-input) (input)
   (let ((slots (shape:http-payload-slots input)))
     (cond
-      ((consp slots)
+      ((listp slots)
        (mappend (lambda (slot)
                   (serialize-json-member-slot json input slot))
                 slots))
       (t
-       (let ((slot (first slots)))
+       (let ((slot slots))
          (serialize-data-as json
                             (shape:member-smithy-type slot)
                             (slot-value input (c2mop:slot-definition-name slot))
@@ -95,3 +100,43 @@
           do (return (list (serialize-json-member-slot json
                                                        value
                                                        slot)))))
+
+(defmethod deserialize-output-headers ((json json) output-class headers)
+  (check-type headers hash-table)
+  (let ((header-slots (shape:http-header-slots output-class)))
+    (cond
+      ((null header-slots))
+      ((consp header-slots)
+       (mappend (lambda (slot)
+                  (list (first (c2mop:slot-definition-initargs slot))
+                        (gethash (string-downcase (shape:member-http-header slot)) headers)))
+                header-slots))
+      (t
+       ;; Make an alist as a map
+       (let* ((header-prefix-slot header-slots)
+              (header-prefix
+                (string-downcase
+                 (shape:member-http-prefix-headers header-prefix-slot))))
+         (list (first (c2mop:slot-definition-initargs header-prefix-slot))
+               (loop for header-name being the hash-keys of headers
+                     when (starts-with-subseq header-prefix header-name)
+                       collect (cons
+                                (subseq header-name (length header-prefix))
+                                (gethash header-name headers)))))))))
+
+(defmethod deserialize-output-payload ((json json) output-class payload)
+  (let ((payload-slots (shape:http-payload-slots output-class))
+        (not-found '#:not-found)
+        (payload (json:parse payload)))
+    (cond
+      ((null payload-slots))
+      ((consp payload-slots)
+       (mappend (lambda (slot)
+                  (let ((value (assoc:aget payload (shape:member-name slot) not-found)))
+                    (unless (eq not-found value)
+                      (list (first (c2mop:slot-definition-initargs slot))
+                            value))))
+                payload-slots))
+      (t
+       (list (first (c2mop:slot-definition-initargs payload-slots))
+             payload)))))

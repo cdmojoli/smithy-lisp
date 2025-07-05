@@ -31,6 +31,7 @@
            #:structure-slots
            #:http-label-values
            #:http-query-values
+           #:http-header-slots
            #:http-header-values
            #:http-payload-slots
            #:structure-shape-name
@@ -44,6 +45,8 @@
            #:member-xml-flattened-p
            #:member-xml-namespace
            #:member-timestamp-format
+           #:member-http-header
+           #:member-http-prefix-headers
            #:service-protocol
            #:service-endpoint-prefix))
 (in-package #:smithy/sdk/shapes)
@@ -186,13 +189,7 @@
               (mappend #'structure-slots superclasses)))))
 
 (defclass interface-member-class (structure-member-class)
-  ((http-query :initarg :http-query
-               :initform nil
-               :accessor member-http-query)
-   (http-query-params :initarg :http-query-params
-                      :initform nil
-                      :accessor member-http-query-params)
-   (http-header :initarg :http-header
+  ((http-header :initarg :http-header
                 :initform nil
                 :accessor member-http-header)
    (http-prefix-headers :initarg :http-prefix-headers
@@ -211,7 +208,13 @@
 (defclass smithy-input (smithy-structure) ())
 
 (defclass input-member-class (interface-member-class)
-  ((http-label :initarg :http-label
+  ((http-query :initarg :http-query
+               :initform nil
+               :accessor input-member-http-query)
+   (http-query-params :initarg :http-query-params
+                      :initform nil
+                      :accessor input-member-http-query-params)
+   (http-label :initarg :http-label
                :initform nil
                :accessor input-member-http-label)
    (host-label :initarg :host-label
@@ -313,12 +316,12 @@ The map's values must be strings or lists of strings."
            alist))
 
 (defun http-query-values (interface)
-  (check-type interface (or smithy-input smithy-output))
+  (check-type interface smithy-input)
   (let* ((slots (interface-slots (class-of interface)))
-         (http-query-params-slot (find-if #'member-http-query-params
+         (http-query-params-slot (find-if #'input-member-http-query-params
                                           slots))
          (http-query-slots (unless http-query-params-slot
-                             (remove-if-not #'member-http-query
+                             (remove-if-not #'input-member-http-query
                                             slots))))
     (cond
       (http-query-params-slot
@@ -337,33 +340,27 @@ The map's values must be strings or lists of strings."
                         (list
                          (mapcar (lambda (v)
                                    (cons
-                                    (member-http-query slot)
+                                    (input-member-http-query slot)
                                     v))
                                  value))
                         (otherwise
                          (list (cons
-                                (member-http-query slot)
+                                (input-member-http-query slot)
                                 value)))))))
                 http-query-slots)))))
 
+(defun http-header-slots (interface)
+  (let ((slots (interface-slots (class-of interface))))
+    (or (find-if #'member-http-prefix-headers
+                 slots)
+        (remove-if-not #'member-http-header
+                       slots))))
+
 (defun http-header-values (interface)
   (check-type interface (or smithy-input smithy-output))
-  (let* ((slots (interface-slots (class-of interface)))
-         (http-prefix-headers-slot (find-if #'member-http-prefix-headers
-                                            slots))
-         (http-header-slots (unless http-prefix-headers-slot
-                              (remove-if-not #'member-http-header
-                                             slots))))
+  (let ((http-header-slots (http-header-slots interface)))
     (cond
-      (http-prefix-headers-slot
-       (let ((header-prefix (member-http-prefix-headers http-prefix-headers-slot))
-             (value
-               (slot-value interface (c2mop:slot-definition-name http-prefix-headers-slot))))
-         (mapcar (lambda (kv)
-                   (cons (format nil "~(~A~A~)" header-prefix (car kv))
-                         (cdr kv)))
-                 value)))
-      (t
+      ((listp http-header-slots)
        (mappend (lambda (slot)
                   (let* ((value (slot-value interface (c2mop:slot-definition-name slot)))
                          (value (if (eq (member-smithy-type slot) 'type:enum)
@@ -377,17 +374,32 @@ The map's values must be strings or lists of strings."
                                (cons (format nil "~{~A~^, ~}" value))
                                (otherwise
                                 value)))))))
-                http-header-slots)))))
+                http-header-slots))
+      (t
+       (let* ((http-prefix-headers-slot http-header-slots)
+              (header-prefix (member-http-prefix-headers http-prefix-headers-slot))
+              (value
+                (slot-value interface (c2mop:slot-definition-name http-prefix-headers-slot))))
+         (mapcar (lambda (kv)
+                   (cons (format nil "~(~A~A~)" header-prefix (car kv))
+                         (cdr kv)))
+                 value))))))
 
 (defun http-payload-slots (interface)
   (check-type interface (or smithy-input smithy-output))
   (or (find-if #'member-http-payload
                (c2mop:class-direct-slots (class-of interface)))
-      (remove-if (disjoin #'input-member-http-label
-                          #'member-http-query
-                          #'member-http-query-params
-                          #'member-http-prefix-headers
-                          #'member-http-header)
+      (remove-if (etypecase interface
+                   (smithy-input
+                    (disjoin #'input-member-http-label
+                             #'input-member-http-query
+                             #'input-member-http-query-params
+                             #'input-member-host-label
+                             #'member-http-prefix-headers
+                             #'member-http-header))
+                   (smithy-output
+                    (disjoin #'member-http-prefix-headers
+                             #'member-http-header)))
                  (interface-slots (class-of interface)))))
 
 (defclass service ()

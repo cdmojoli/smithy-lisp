@@ -29,7 +29,7 @@
 (defun read-aws-model (json-file)
   (check-type json-file pathname)
   (assert (uiop:file-exists-p json-file))
-  (spec:read-spec (json:parse json-file)))
+  (spec:read-spec (json:parse json-file :boolean-as-symbol t)))
 
 (defun sort-shape-specs (shape-specs)
   (labels ((shape-deps (shape)

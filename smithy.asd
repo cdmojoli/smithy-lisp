@@ -48,7 +48,8 @@
                "cl-ppcre"
                "local-time"
                "cl-json"
-               "cl-base64")
+               "cl-base64"
+               "assoc-utils")
   :pathname "src"
   :serial t
   :components

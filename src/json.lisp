@@ -17,9 +17,11 @@
     (t
      (error "Invalid boolean: ~A" value))))
 
-(defun parse (input)
+(defun parse (input &key boolean-as-symbol)
   (let ((json:*json-array-type* 'vector)
-        (json:*boolean-handler* #'parse-boolean)
+        (json:*boolean-handler* (if boolean-as-symbol
+                                    #'parse-boolean
+                                    json:*boolean-handler*))
         (json:*json-identifier-name-to-lisp* #'identity)
         (json:*identifier-name-to-key* #'identity))
     (json:decode-json-from-source input)))

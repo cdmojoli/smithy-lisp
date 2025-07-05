@@ -8,7 +8,10 @@
   (:export #:protocol
            #:serialize-input
            #:serialize-data-as
-           #:define-serialize-rule))
+           #:define-serialize-rule
+           #:deserialize-output
+           #:deserialize-output-headers
+           #:deserialize-output-payload))
 (in-package #:smithy/sdk/protocols/base)
 
 (defclass protocol () ())
@@ -26,3 +29,12 @@
                       ,@(unless target-type `((declare (ignore ,ignore))))
                       ,@body))
                  (ensure-cons smithy-types)))))
+
+(defgeneric deserialize-output-headers (protocol output-class headers))
+(defgeneric deserialize-output-payload (protocol output-class payload))
+
+(defun deserialize-output (protocol output-class-name headers payload)
+  (let ((output-class (find-class output-class-name)))
+    (apply #'make-instance output-class-name
+           (append (deserialize-output-headers protocol output-class headers)
+                   (deserialize-output-payload protocol output-class payload)))))
