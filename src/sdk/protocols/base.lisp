@@ -7,7 +7,6 @@
    (#:shape #:smithy/sdk/shapes))
   (:export #:protocol
            #:serialize-input
-           #:serialize-payload
            #:serialize-data-as
            #:define-serialize-rule))
 (in-package #:smithy/sdk/protocols/base)

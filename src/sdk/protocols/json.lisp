@@ -89,5 +89,9 @@
                             (slot-value input (c2mop:slot-definition-name slot))
                             (shape:member-target-type slot)))))))
 
-;; TODO
-;(define-serialize-rule (json shape:union) (value))
+(define-serialize-rule ((json json) shape:smithy-union) (value)
+  (loop for slot in (shape:structure-slots (class-of value))
+        when (slot-boundp value (c2mop:slot-definition-name slot))
+          do (return (list (serialize-json-member-slot json
+                                                       value
+                                                       slot)))))

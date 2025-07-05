@@ -17,7 +17,6 @@
            #:enum-value
            #:define-enum
            #:define-union
-           #:union
            #:define-structure
            #:define-input
            #:define-output
@@ -25,6 +24,7 @@
            #:smithy-structure
            #:smithy-input
            #:smithy-output
+           #:smithy-union
            #:define-service
 
            #:interface-slots
@@ -114,33 +114,6 @@
                           `(enum-value ',mixin enum))
                         mixins)
               nil))))))
-
-(defmacro define-union (name (&rest mixins) &body members)
-  `(progn
-     (setf (get ',name :smithy-type) 'union)
-     (defclass ,name (,@mixins)
-       (,@(mapcar (lambda (member)
-                    `(,(first member)
-                      :initarg ,(make-keyword (first member))
-                      :type ,(second member)))
-                  members)))
-     (defmethod print-object ((obj ,name) stream)
-       (format stream "(~A~{ ~S~})"
-               ',name
-               (cond
-                 ,@(mapcar (lambda (member)
-                             `((slot-boundp obj ',(first member))
-                               (list ,(make-keyword (first member))
-                                     (slot-value obj ',(first member)))))
-                           members))))
-     (defun ,name (&rest args &key ,@(mapcar (lambda (member)
-                                               `(,(first member) nil ,(symbolicate (first member) :-specified-p)))
-                                             members))
-       (declare (ignore ,@(mapcar #'car members)))
-       (assert (xor ,@(mapcar (lambda (member)
-                                (symbolicate (first member) :-specified-p))
-                              members)))
-       (make-instance ',name (first args) (second args)))))
 
 (defclass smithy-structure-metaclass (standard-class)
   ((shape-name :initarg :shape-name)))
@@ -253,6 +226,60 @@
        (:metaclass smithy-input-metaclass)
        ,@options)))
 
+(defclass smithy-output-metaclass (smithy-input-metaclass) ())
+(defclass smithy-output (smithy-structure) ())
+
+(defclass output-member-class (interface-member-class)
+  ((http-response-code :initarg :http-response-code
+                       :initform nil
+                       :accessor output-http-response-code)))
+
+(defmethod c2mop:direct-slot-definition-class ((class smithy-output-metaclass) &key &allow-other-keys)
+  'output-member-class)
+
+(defmacro define-output (name superclasses direct-slots &rest options)
+  `(progn
+     (setf (get ',name :smithy-type) 'smithy-output)
+     (defclass ,name (,@superclasses smithy-output)
+       ,direct-slots
+       (:metaclass smithy-output-metaclass)
+       ,@options)))
+
+(defclass smithy-error-metaclass (smithy-input-metaclass)
+  ((error-code :initarg :error-code)))
+(defclass smithy-error (smithy-structure) ())
+
+(defclass error-member-class (interface-member-class) ())
+
+(defmethod c2mop:direct-slot-definition-class ((class smithy-error-metaclass) &key &allow-other-keys)
+  'error-member-class)
+
+(defmacro define-error (name superclasses direct-slots &rest options)
+  `(progn
+     (setf (get ',name :smithy-type) 'smithy-error)
+     (defclass ,name (,@superclasses smithy-error)
+       ,direct-slots
+       (:metaclass smithy-error-metaclass)
+       ,@options)))
+
+(defclass smithy-union (smithy-structure) ())
+
+(defmacro define-union (name (&rest mixins) members &rest options)
+  `(progn
+     (setf (get ',name :smithy-type) 'smithy-union)
+     (defclass ,name (,@mixins smithy-union)
+       ,members
+       (:metaclass smithy-structure-metaclass)
+       ,@options)
+     (defun ,name (&rest args &key ,@(mapcar (lambda (member)
+                                               `(,(first member) nil ,(symbolicate (first member) :-specified-p)))
+                                             members))
+       (declare (ignore ,@(mapcar #'car members)))
+       (assert (xor ,@(mapcar (lambda (member)
+                                (symbolicate (first member) :-specified-p))
+                              members)))
+       (make-instance ',name (first args) (second args)))))
+
 (defun interface-slots (interface-class)
   (let ((superclasses
           (remove-if (lambda (super)
@@ -359,42 +386,6 @@ The map's values must be strings or lists of strings."
                           #'member-http-prefix-headers
                           #'member-http-header)
                  (interface-slots (class-of interface)))))
-
-(defclass smithy-output-metaclass (smithy-input-metaclass) ())
-(defclass smithy-output (smithy-structure) ())
-
-(defclass output-member-class (interface-member-class)
-  ((http-response-code :initarg :http-response-code
-                       :initform nil
-                       :accessor output-http-response-code)))
-
-(defmethod c2mop:direct-slot-definition-class ((class smithy-output-metaclass) &key &allow-other-keys)
-  'output-member-class)
-
-(defmacro define-output (name superclasses direct-slots &rest options)
-  `(progn
-     (setf (get ',name :smithy-type) 'smithy-output)
-     (defclass ,name (,@superclasses smithy-output)
-       ,direct-slots
-       (:metaclass smithy-output-metaclass)
-       ,@options)))
-
-(defclass smithy-error-metaclass (smithy-input-metaclass)
-  ((error-code :initarg :error-code)))
-(defclass smithy-error (smithy-structure) ())
-
-(defclass error-member-class (interface-member-class) ())
-
-(defmethod c2mop:direct-slot-definition-class ((class smithy-error-metaclass) &key &allow-other-keys)
-  'error-member-class)
-
-(defmacro define-error (name superclasses direct-slots &rest options)
-  `(progn
-     (setf (get ',name :smithy-type) 'smithy-error)
-     (defclass ,name (,@superclasses smithy-error)
-       ,direct-slots
-       (:metaclass smithy-error-metaclass)
-       ,@options)))
 
 (defclass service ()
   ((name :initarg :name)
