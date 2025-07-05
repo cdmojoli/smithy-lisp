@@ -213,7 +213,10 @@
 (defclass input-member-class (interface-member-class)
   ((http-label :initarg :http-label
                :initform nil
-               :accessor input-member-http-label)))
+               :accessor input-member-http-label)
+   (host-label :initarg :host-label
+               :initform nil
+               :accessor input-member-host-label)))
 
 (defmethod c2mop:direct-slot-definition-class ((class smithy-input-metaclass) &key &allow-other-keys)
   'input-member-class)

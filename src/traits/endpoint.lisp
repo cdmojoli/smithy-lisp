@@ -3,7 +3,8 @@
   (:local-nicknames
    (#:trait #:smithy/traits/base))
   (:export #:endpoint
-           #:endpoint-host-prefix))
+           #:endpoint-host-prefix
+           #:host-label))
 (in-package #:smithy/traits/endpoint)
 
 (defclass endpoint-trait (trait:trait) ())

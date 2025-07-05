@@ -75,6 +75,9 @@
                          ,@(and (trait:input shape)
                                 (trait:http-label member)
                                 `(:http-label ,(trait:http-label member)))
+                         ,@(and (trait:input shape)
+                                (trait:host-label member)
+                                `(:host-label ,(trait:host-label member)))
                          ,@(and (trait:http-header member)
                                 `(:http-header ,(trait:http-header member)))
                          ,@(and (trait:http-payload member)
@@ -191,4 +194,6 @@
 
                (and (trait:http-checksum-response-algorithms http-checksum)
                     `(:response-algorithms
-                      '(,@(trait:http-checksum-response-algorithms http-checksum)))))))))
+                      '(,@(trait:http-checksum-response-algorithms http-checksum))))))
+       ,@(and (trait:endpoint-host-prefix shape)
+              `(:endpoint-host-prefix ,(trait:endpoint-host-prefix shape))))))

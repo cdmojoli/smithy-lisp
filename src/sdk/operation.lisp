@@ -23,17 +23,26 @@
          :initform 200)
    (checksum-required :initarg :checksum-required
                       :initform nil)
-   (request-algorithm-member :initarg :request-algorithm-member)
-   (request-checksum-required :initarg :request-checksum-required)
-   (request-validation-mode-member :initarg :request-validation-mode-member)
-   (response-algorithms :initarg :response-algorithms)
-   (endpoint-prefix :initarg :endpoint-prefix)
-   (protocol :initarg :protocol)))
+   (request-algorithm-member :initarg :request-algorithm-member
+                             :initform nil)
+   (request-checksum-required :initarg :request-checksum-required
+                              :initform nil)
+   (request-validation-mode-member :initarg :request-validation-mode-member
+                                   :initform nil)
+   (response-algorithms :initarg :response-algorithms
+                        :initform nil)
+   (endpoint-prefix :initarg :endpoint-prefix
+                    :initform nil)
+   (endpoint-host-prefix :initarg :endpoint-host-prefix
+                         :initform nil)
+   (protocol :initarg :protocol
+             :initform nil)))
 
 (defun build-request-operation (operation input)
   (with-slots (method uri) operation
     (values
      method
+     ;; TODO: Prepend endpoint-host-prefix (and hostLabel)
      (slot-value operation 'endpoint-prefix)
      (slot-value operation 'protocol)
      (quri:make-uri :defaults
@@ -46,7 +55,8 @@
                                    request-algorithm-member
                                    request-checksum-required
                                    request-validation-mode-member
-                                   response-algorithms)
+                                   response-algorithms
+                                   endpoint-host-prefix)
   (let ((input-slots (shape:interface-slots (find-class input))))
     `(progn
        (setf (gethash ',name *operations*)
@@ -63,6 +73,7 @@
                             :request-validation-mode-member ,request-validation-mode-member
                             :response-algorithms ,response-algorithms
                             :endpoint-prefix (shape:service-endpoint-prefix ,(intern (string '#:*service*)))
+                            :endpoint-host-prefix ,endpoint-host-prefix
                             :protocol (shape:service-protocol ,(intern (string '#:*service*)))))
        (defun ,name (&rest args
                      &key ,@(mapcar #'c2mop:slot-definition-name input-slots))
