@@ -62,8 +62,8 @@
                             :request-checksum-required ,request-checksum-required
                             :request-validation-mode-member ,request-validation-mode-member
                             :response-algorithms ,response-algorithms
-                            :endpoint-prefix (shape:service-endpoint-prefix *service*)
-                            :protocol (shape:service-protocol *service*)))
+                            :endpoint-prefix (shape:service-endpoint-prefix ,(intern (string '#:*service*)))
+                            :protocol (shape:service-protocol ,(intern (string '#:*service*)))))
        (defun ,name (&rest args
                      &key ,@(mapcar #'c2mop:slot-definition-name input-slots))
          (declare (ignore ,@(mapcar #'c2mop:slot-definition-name input-slots)))

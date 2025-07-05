@@ -369,7 +369,7 @@ The map's values must be strings or lists of strings."
 (defmacro define-service (name &rest args &key version sdk-id cloud-formation-name arn-namespace cloud-trail-event-source doc-id endpoint-prefix auth protocol)
   (declare (ignore version sdk-id cloud-formation-name arn-namespace cloud-trail-event-source doc-id endpoint-prefix auth protocol))
   `(progn
-     (defparameter *service*
+     (defparameter ,(intern (string '#:*service*))
        (make-instance 'service
                       :name ',name
                       ,@args))
