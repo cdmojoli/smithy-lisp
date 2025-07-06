@@ -3,9 +3,9 @@
   (:import-from #:alexandria
                 #:mappend)
   (:local-nicknames
-   (#:shape #:smithy/sdk/shapes)
-   (#:util #:smithy/sdk/utils))
+   (#:shape #:smithy/sdk/shapes))
   (:export #:define-operation
+           #:invoke-operation
            #:operation-input
            #:operation-output
            #:operation-errors
@@ -55,15 +55,7 @@
                           error))
                   errors))))
 
-(defun build-request-operation (operation input)
-  (with-slots (method uri) operation
-    (values
-     method
-     ;; TODO: Prepend endpoint-host-prefix (and hostLabel)
-     (quri:make-uri :defaults
-                    (util:apply-uri-pattern uri (shape:http-label-values input))
-                    :query (shape:http-query-values input))
-     (shape:http-header-values input))))
+(declaim (ftype (function (operation shape:smithy-input)) invoke-operation))
 
 (defmacro define-operation (name &key input output errors method uri code
                                    checksum-required
@@ -92,6 +84,6 @@
                      &key ,@(mapcar #'c2mop:slot-definition-name input-slots))
          (declare (ignore ,@(mapcar #'c2mop:slot-definition-name input-slots)))
 
-         (build-request-operation (gethash ',name *operations*)
-                                  (apply #'make-instance ',input args)))
+         (invoke-operation (gethash ',name *operations*)
+                           (apply #'make-instance ',input args)))
        ',name)))

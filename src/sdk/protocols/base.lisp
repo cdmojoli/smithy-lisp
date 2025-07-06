@@ -7,14 +7,16 @@
    (#:shape #:smithy/sdk/shapes)
    (#:operation #:smithy/sdk/operation)
    (#:service #:smithy/sdk/service)
+   (#:util #:smithy/sdk/utils)
+   (#:http #:smithy/sdk/http)
    (#:assoc #:assoc-utils))
   (:export #:protocol
            #:protocol-metaclass
            #:find-protocol
-           #:serialize-input
+           #:send-request
+           #:parse-response
            #:serialize-data-as
            #:define-serialize-rule
-           #:deserialize-output
            #:deserialize-output-headers
            #:deserialize-output-payload))
 (in-package #:smithy/sdk/protocols/base)
@@ -38,25 +40,25 @@
 (defmethod c2mop:validate-superclass ((class protocol-metaclass) (super standard-class))
   t)
 
-(defgeneric serialize-input (service operation input))
+(defgeneric make-request (service operation input)
+  (:method (service operation input)
+    (http:make-request
+     :method (operation:operation-method operation)
+     ;; TODO: Prepend endpoint-host-prefix (and hostLabel)
+     :uri (quri:make-uri :defaults
+                         (util:apply-uri-pattern (operation:operation-uri operation)
+                                                 (shape:http-label-values input))
+                         :query (shape:http-query-values input))
+     :headers (shape:http-header-values input)
+     :payload (let ((protocol (find-protocol (service:service-protocol service))))
+                (serialize-data-as protocol 'shape:smithy-input input)))))
 
-(defgeneric serialize-data-as (protocol smithy-type data &optional target-type))
-
-(defmacro define-serialize-rule ((protocol-class smithy-types) (data &optional target-type) &body body)
-  (with-gensyms (protocol ignore)
-    `(progn
-       ,@(mapcar (lambda (smithy-type)
-                   `(defmethod serialize-data-as (,(if (consp protocol-class) protocol-class `(,protocol ,protocol-class)) (smithy-type (eql ',smithy-type)) ,data &optional ,(or target-type ignore))
-                      ,@(unless target-type `((declare (ignore ,ignore))))
-                      ,@body))
-                 (ensure-cons smithy-types)))))
-
-(defgeneric deserialize-output-headers (protocol output-class headers))
-(defgeneric deserialize-output-payload (protocol output-class payload))
-
-(defgeneric deserialize-output (service operation status headers payload)
-  (:method (service operation status headers payload)
-    (let ((protocol (find-protocol (service:service-protocol service))))
+(defgeneric parse-response (service operation response)
+  (:method (service operation response)
+    (let ((protocol (find-protocol (service:service-protocol service)))
+          (status (http:response-status response))
+          (headers (http:response-headers response))
+          (payload (http:response-payload response)))
       (cond
         ((<= 200 status 299)
          (let* ((output-class-name (operation:operation-output operation))
@@ -73,3 +75,31 @@
              (apply #'make-instance error-class-name
                     (append (deserialize-output-headers protocol error-class headers)
                             (deserialize-output-payload protocol error-class payload)))))))))))
+
+(defgeneric send-request (protocol request))
+
+(defun operation:invoke-operation (operation input)
+  (let* ((service (service:operation-service operation))
+         (protocol (find-protocol (service:service-protocol service))))
+    (apply #'parse-response
+           service
+           operation
+           (send-request
+            protocol
+            (make-request service
+                          operation
+                          input)))))
+
+(defgeneric serialize-data-as (protocol smithy-type data &optional target-type))
+
+(defmacro define-serialize-rule ((protocol-class smithy-types) (data &optional target-type) &body body)
+  (with-gensyms (protocol ignore)
+    `(progn
+       ,@(mapcar (lambda (smithy-type)
+                   `(defmethod serialize-data-as (,(if (consp protocol-class) protocol-class `(,protocol ,protocol-class)) (smithy-type (eql ',smithy-type)) ,data &optional ,(or target-type ignore))
+                      ,@(unless target-type `((declare (ignore ,ignore))))
+                      ,@body))
+                 (ensure-cons smithy-types)))))
+
+(defgeneric deserialize-output-headers (protocol output-class headers))
+(defgeneric deserialize-output-payload (protocol output-class payload))

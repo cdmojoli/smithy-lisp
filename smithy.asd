@@ -62,6 +62,7 @@
      (:file "shapes")
      (:file "operation")
      (:file "service")
+     (:file "http")
      (:module "protocols"
       :components
       ((:file "base")
