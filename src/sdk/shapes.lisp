@@ -35,6 +35,8 @@
            #:http-header-values
            #:http-payload-slots
            #:structure-shape-name
+           #:service-xml-namespace
+           #:shape-xml-namespace
            #:member-name
            #:member-target-type
            #:member-smithy-type
@@ -51,18 +53,22 @@
            #:service-endpoint-prefix))
 (in-package #:smithy/sdk/shapes)
 
-(defmacro define-type (name smithy-type &key media-type)
+(defmacro define-type (name smithy-type &key media-type xml-namespace)
   (let ((lisp-type (type:lisp-type smithy-type)))
     `(progn
        (deftype ,name () ',lisp-type)
        (setf (get ',name :smithy-type) ',smithy-type)
        ,@(when media-type
-           `((setf (get ',name :media-type) ,media-type))))))
+           `((setf (get ',name :media-type) ,media-type)))
+       ,@(when xml-namespace
+           `((setf (get ',name :xml-namespace) ,xml-namespace))))))
 
-(defmacro define-list (name &key member)
+(defmacro define-list (name &key member xml-namespace)
   `(progn
      (deftype ,name () 'list)
      (setf (get ',name :smithy-type) '(type:list ,member))
+     ,@(when xml-namespace
+         `((setf (get ',name :xml-namespace) ,xml-namespace)))
      (defun ,name (members) ;; TODO: Custom condition
        ,(if member
             `(assert (every (lambda (member)
@@ -72,10 +78,12 @@
        members)
      ',name))
 
-(defmacro define-map (name &key key value)
+(defmacro define-map (name &key key value xml-namespace)
   `(progn
      (deftype ,name () 'list) ;; alist
      (setf (get ',name :smithy-type) '(type:map ,key ,value))
+     ,@(when xml-namespace
+         `((setf (get ',name :xml-namespace) ,xml-namespace)))
      (defun ,name (alist)
        ;; TODO: Custom condition
        (assert (every (lambda (kv)
@@ -120,7 +128,13 @@
 
 (defclass smithy-structure-metaclass (standard-class)
   ((shape-name :initarg :shape-name)))
-(defclass smithy-structure () ())
+(defclass smithy-structure ()
+  ((xml-name :initarg :xml-name
+             :initform nil
+             :accessor shape-xml-name)
+   (xml-namespace :initarg :xml-namespace
+                  :initform nil
+                  :accessor shape-xml-namespace)))
 
 (defun structure-shape-name (structure)
   (slot-value (class-of structure) 'shape-name))
@@ -251,7 +265,7 @@
        (:metaclass smithy-output-metaclass)
        ,@options)))
 
-(defclass smithy-error-metaclass (smithy-input-metaclass)
+(defclass smithy-error-metaclass (smithy-structure-metaclass)
   ((error-code :initarg :error-code)))
 (defclass smithy-error (smithy-structure) ())
 
@@ -414,10 +428,13 @@ The map's values must be strings or lists of strings."
                     :accessor service-endpoint-prefix)
    (auth :initarg :auth)
    (protocol :initarg :protocol
-             :accessor service-protocol)))
+             :accessor service-protocol)
+   (xml-namespace :initarg :xml-namespace
+                  :initform nil
+                  :accessor service-xml-namespace)))
 
-(defmacro define-service (name &rest args &key version sdk-id cloud-formation-name arn-namespace cloud-trail-event-source doc-id endpoint-prefix auth protocol)
-  (declare (ignore version sdk-id cloud-formation-name arn-namespace cloud-trail-event-source doc-id endpoint-prefix auth protocol))
+(defmacro define-service (name &rest args &key version sdk-id cloud-formation-name arn-namespace cloud-trail-event-source doc-id endpoint-prefix auth protocol xml-namespace)
+  (declare (ignore version sdk-id cloud-formation-name arn-namespace cloud-trail-event-source doc-id endpoint-prefix auth protocol xml-namespace))
   `(progn
      (defparameter ,(intern (string '#:*service*))
        (make-instance 'service
