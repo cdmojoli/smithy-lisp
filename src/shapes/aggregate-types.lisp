@@ -2,8 +2,6 @@
   (:use #:cl)
   (:shadow #:structure
            #:union)
-  (:import-from #:alexandria
-                #:mappend)
   (:local-nicknames
    (#:base #:smithy/shapes/base))
   (:export #:aggregate-type
@@ -25,10 +23,6 @@
    (mixins :initarg :mixins
            :initform '()
            :accessor mixins)))
-
-(defmethod base:shape-dependencies ((shape aggregate-type))
-  (append (mappend #'base:shape-dependencies (members shape))
-          (mappend #'base:shape-dependencies (mixins shape))))
 
 (defclass enum (aggregate-type) ())
 (defclass string-enum (enum) ())

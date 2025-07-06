@@ -32,24 +32,14 @@
   (spec:read-spec (json:parse json-file :boolean-as-symbol t)))
 
 (defun sort-shape-specs (shape-specs)
-  (labels ((shape-deps (shape)
-             (alexandria:mappend (lambda (dep-shape-id)
-                                   (destructuring-bind (&optional dep-shape-id dep-shape)
-                                       (assoc dep-shape-id shape-specs :test 'equal)
-                                     (when dep-shape-id
-                                       (cons (list dep-shape-id dep-shape)
-                                             (shape-deps dep-shape)))))
-                                 (shape:shape-dependencies shape))))
-    (let* ((service
-             (find-if (lambda (shape-specs)
-                        (typep (second shape-specs) 'shape:service))
-                      shape-specs)))
-      (cons service
-            (nreverse
-             (delete-duplicates
-              (shape-deps (second service))
-              :test 'equal
-              :key 'car))))))
+  (sort shape-specs
+        #'<
+        :key (lambda (shape)
+               ;; Service is the top, operations are the bottom.
+               (typecase (second shape)
+                 (shape:service 0)
+                 (shape:operation 5)
+                 (otherwise 1)))))
 
 (defun codegen (output-dir &key services)
   (check-type output-dir pathname)

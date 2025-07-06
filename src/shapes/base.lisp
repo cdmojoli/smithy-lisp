@@ -11,8 +11,7 @@
            #:make-reference
            #:unit
            #:trait
-           #:trait-shape
-           #:shape-dependencies))
+           #:trait-shape))
 (in-package #:smithy/shapes/base)
 
 (defclass shape (trait:with-traits) ())
@@ -34,8 +33,3 @@
 (defclass trait (shape)
   ((shape :initarg :shape
           :accessor trait-shape)))
-
-(defgeneric shape-dependencies (shape)
-  (:method ((shape t)) nil)
-  (:method ((shape reference))
-    (list (reference-target shape))))

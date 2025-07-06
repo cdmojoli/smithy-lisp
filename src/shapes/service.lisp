@@ -1,7 +1,5 @@
 (defpackage #:smithy/shapes/service
   (:use #:cl)
-  (:import-from #:alexandria
-                #:mappend)
   (:local-nicknames
    (#:base #:smithy/shapes/base))
   (:export #:service
@@ -20,9 +18,3 @@
    (errors :initarg :errors
            :initform '()
            :accessor service-errors)))
-
-(defmethod base:shape-dependencies ((shape service))
-  (append (mappend #'base:shape-dependencies
-                   (service-operations shape))
-          (mappend #'base:shape-dependencies
-                   (service-errors shape))))

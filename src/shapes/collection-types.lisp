@@ -20,9 +20,6 @@
            :initform (error ":member is required")
            :accessor list-member)))
 
-(defmethod base:shape-dependencies ((shape list))
-  (base:shape-dependencies (list-member shape)))
-
 (defclass map (collection-type)
   ((key :type base:reference
         :initarg :key
@@ -31,7 +28,3 @@
    (value :type (or base:reference null)
           :initarg :value
           :accessor map-value)))
-
-(defmethod base:shape-dependencies ((shape map))
-  (append (base:shape-dependencies (map-key shape))
-          (base:shape-dependencies (map-value shape))))
