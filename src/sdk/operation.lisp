@@ -5,22 +5,34 @@
   (:local-nicknames
    (#:shape #:smithy/sdk/shapes)
    (#:util #:smithy/sdk/utils))
-  (:export #:define-operation))
+  (:export #:define-operation
+           #:operation-input
+           #:operation-output
+           #:operation-errors
+           #:operation-method
+           #:operation-uri
+           #:operation-code))
 (in-package #:smithy/sdk/operation)
 
 (defvar *operations* (make-hash-table :test 'eq))
 
 (defclass operation ()
-  ((input :initarg :input)
-   (output :initarg :output)
+  ((input :initarg :input
+          :reader operation-input)
+   (output :initarg :output
+           :reader operation-output)
    (errors :initarg :errors
-           :initform '())
+           :initform '()
+           :reader operation-errors)
    (method :initarg :method
-           :initform nil)
+           :initform nil
+           :reader operation-method)
    (uri :initarg :uri
-        :initform nil)
+        :initform nil
+        :reader operation-uri)
    (code :initarg :code
-         :initform 200)
+         :initform 200
+         :reader operation-code)
    (checksum-required :initarg :checksum-required
                       :initform nil)
    (request-algorithm-member :initarg :request-algorithm-member
@@ -33,6 +45,15 @@
                         :initform nil)
    (endpoint-host-prefix :initarg :endpoint-host-prefix
                          :initform nil)))
+
+(defmethod initialize-instance :after ((operation operation) &rest initargs &key errors &allow-other-keys)
+  (declare (ignore initargs))
+  (when errors
+    (setf (slot-value operation 'errors)
+          (mapcar (lambda (error)
+                    (cons (shape:error-code (find-class (get error :error-shape)))
+                          error))
+                  errors))))
 
 (defun build-request-operation (operation input)
   (with-slots (method uri) operation

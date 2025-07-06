@@ -6,7 +6,8 @@
    (#:assoc #:assoc-utils))
   (:export #:define-service
            #:find-service
-           #:operation-service))
+           #:operation-service
+           #:service-protocol))
 (in-package #:smithy/sdk/service)
 
 (defclass service ()
@@ -19,7 +20,10 @@
            :accessor service-errors)
    (xml-namespace :initarg :xml-namespace
                   :initform nil
-                  :accessor service-xml-namespace)))
+                  :accessor service-xml-namespace)
+   (protocol :initarg :protocol
+             :initform nil
+             :accessor service-protocol)))
 
 (defvar *custom-service-classes*
   (make-hash-table :test 'equal))
@@ -60,9 +64,7 @@
   ((sdk-id :initarg :sdk-id)
    (endpoint-prefix :initarg :endpoint-prefix
                     :accessor aws-service-endpoint-prefix)
-   (auth :initarg :auth)
-   (protocol :initarg :protocol
-             :accessor aws-service-protocol)))
+   (auth :initarg :auth)))
 
 (defmethod initialize-instance ((class aws-service) &rest initargs &key traits &allow-other-keys)
   (assoc:with-keys ((service "aws.api#service"))

@@ -4,7 +4,7 @@
                 #:define-serialize-rule
                 #:serialize-data-as
                 #:protocol
-                #:deserialize-output
+                #:find-protocol
                 #:deserialize-output-headers
                 #:deserialize-output-payload)
   (:import-from #:alexandria
