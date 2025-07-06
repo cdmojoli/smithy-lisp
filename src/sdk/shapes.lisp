@@ -277,10 +277,18 @@
 (defmacro define-error (name superclasses direct-slots &rest options)
   `(progn
      (setf (get ',name :smithy-type) 'smithy-error)
-     (defclass ,name (,@superclasses smithy-error)
+     (defclass ,(symbolicate :% name) (,@(mapcar (lambda (class)
+                                                   (symbolicate :% class))
+                                                 superclasses)
+                                       smithy-error)
        ,direct-slots
        (:metaclass smithy-error-metaclass)
-       ,@options)))
+       ,@options)
+     (define-condition ,name (,@superclasses smithy-error)
+       (,@(mapcar (lambda (slot-definition)
+                    (let ((slot-name (car slot-definition)))
+                      `(,slot-name :initarg ,(make-keyword slot-name))))
+                  direct-slots)))))
 
 (defclass smithy-union (smithy-structure) ())
 
@@ -303,7 +311,7 @@
 (defun interface-slots (interface-class)
   (let ((superclasses
           (remove-if (lambda (super)
-                       (member (class-name super) '(smithy-input smithy-output smithy-error)
+                       (member (class-name super) '(smithy-input smithy-output)
                                :test 'eq))
                      (c2mop:class-direct-superclasses interface-class))))
     (append (c2mop:class-direct-slots interface-class)

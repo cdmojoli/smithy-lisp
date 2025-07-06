@@ -224,5 +224,5 @@
                (and (trait:http-checksum-response-algorithms http-checksum)
                     `(:response-algorithms
                       '(,@(trait:http-checksum-response-algorithms http-checksum))))))
-       ,@(and (trait:endpoint-host-prefix shape)
-              `(:endpoint-host-prefix ,(trait:endpoint-host-prefix shape))))))
+       ,@(and (trait:endpoint shape)
+              `(:endpoint-host-prefix ,(trait:endpoint-host-prefix (trait:endpoint shape)))))))

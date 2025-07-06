@@ -63,7 +63,10 @@
              (make-instance 'operation
                             :input ',input
                             :output ',output
-                            :errors ',errors
+                            :errors ',(mapcar (lambda (error-class-name)
+                                                (cons (shape:error-code error-class-name)
+                                                      error-class-name))
+                                              errors)
                             :method ,method
                             :uri ,uri
                             :code ,code
