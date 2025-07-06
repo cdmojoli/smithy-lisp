@@ -2,7 +2,9 @@
   (:use #:cl)
   (:export #:request
            #:request-method
-           #:request-uri
+           #:request-host-prefix
+           #:request-path-info
+           #:request-query
            #:request-headers
            #:request-payload
            #:response
@@ -15,7 +17,9 @@
 
 (defstruct request
   method
-  uri
+  host-prefix
+  path-info
+  query
   headers
   payload)
 

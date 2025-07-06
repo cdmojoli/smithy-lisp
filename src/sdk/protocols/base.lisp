@@ -15,6 +15,7 @@
            #:find-protocol
            #:send-request
            #:parse-response
+           #:serialize-input
            #:serialize-data-as
            #:define-serialize-rule
            #:deserialize-output-headers
@@ -40,26 +41,26 @@
 (defmethod c2mop:validate-superclass ((class protocol-metaclass) (super standard-class))
   t)
 
-(defgeneric make-request (service operation input)
-  (:method (service operation input)
+(defgeneric make-request (protocol service operation input)
+  (:method (protocol service operation input)
+    (declare (ignorable protocol))
     (http:make-request
      :method (operation:operation-method operation)
      ;; TODO: Prepend endpoint-host-prefix (and hostLabel)
-     :uri (quri:make-uri :defaults
-                         (util:apply-uri-pattern (operation:operation-uri operation)
-                                                 (shape:http-label-values input))
-                         :query (shape:http-query-values input))
+     :host-prefix nil
+     :path-info (util:apply-uri-pattern (operation:operation-uri operation)
+                                        (shape:http-label-values input))
+     :query (shape:http-query-values input)
      :headers (shape:http-header-values input)
-     :payload (let ((protocol (find-protocol (service:service-protocol service))))
-                (serialize-data-as protocol 'shape:smithy-input input)))))
+     :payload (serialize-input protocol service input))))
 
-(defgeneric parse-response (service operation response)
-  (:method (service operation response)
-    (let ((protocol (find-protocol (service:service-protocol service)))
-          (status (http:response-status response))
+(defgeneric parse-response (protocol operation response)
+  (:method (protocol operation response)
+    (let ((status (http:response-status response))
           (headers (http:response-headers response))
           (payload (http:response-payload response)))
       (cond
+        ;; NOTE: It may be better to have a function to dispatch with the operation and a status code.
         ((<= 200 status 299)
          (let* ((output-class-name (operation:operation-output operation))
                 (output-class (find-class output-class-name)))
@@ -81,14 +82,16 @@
 (defun operation:invoke-operation (operation input)
   (let* ((service (service:operation-service operation))
          (protocol (find-protocol (service:service-protocol service))))
-    (apply #'parse-response
-           service
-           operation
-           (send-request
-            protocol
-            (make-request service
-                          operation
-                          input)))))
+    (parse-response protocol
+                    operation
+                    (send-request
+                     protocol
+                     (make-request protocol
+                                   service
+                                   operation
+                                   input)))))
+
+(defgeneric serialize-input (protocol service input))
 
 (defgeneric serialize-data-as (protocol smithy-type data &optional target-type))
 

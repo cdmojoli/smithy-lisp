@@ -2,6 +2,7 @@
   (:use #:cl)
   (:import-from #:smithy/sdk/protocols/base
                 #:define-serialize-rule
+                #:serialize-input
                 #:serialize-data-as
                 #:protocol
                 #:deserialize-output-headers
@@ -79,8 +80,10 @@
              (serialize-json-member-slot json value slot))
            (shape:structure-slots (class-of value))))
 
-(define-serialize-rule ((json json) shape:smithy-input) (input)
+(defmethod serialize-input ((json json) service input)
+  (declare (ignore service))
   (let ((slots (shape:http-payload-slots input)))
+    ;; TODO: json encode
     (cond
       ((listp slots)
        (mappend (lambda (slot)
