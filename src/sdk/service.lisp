@@ -51,8 +51,8 @@
         if (find operation-name (service-operations service) :test 'eq)
           do (return service)))
 
-(defmacro define-service (name &rest args &key version title operations errors traits)
-  (declare (ignore version title operations errors traits))
+(defmacro define-service (name &rest args &key version title operations errors traits xml-namespace)
+  (declare (ignore version title operations errors traits xml-namespace))
   `(progn
      (setf (gethash ',name *loaded-services*)
            (make-service :name ',name ,@args))
