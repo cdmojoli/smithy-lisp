@@ -117,14 +117,12 @@
               nil))))))
 
 (defclass smithy-structure-metaclass (standard-class)
-  ((shape-name :initarg :shape-name)))
-(defclass smithy-structure ()
-  ((xml-name :initarg :xml-name
-             :initform nil
-             :accessor shape-xml-name)
+  ((shape-name :initarg :shape-name)
+   (xml-name :initarg :xml-name
+             :initform nil)
    (xml-namespace :initarg :xml-namespace
-                  :initform nil
-                  :accessor shape-xml-namespace)))
+                  :initform nil)))
+(defclass smithy-structure () ())
 
 (defun structure-shape-name (structure)
   (slot-value (class-of structure) 'shape-name))
@@ -236,7 +234,7 @@
        (:metaclass smithy-input-metaclass)
        ,@options)))
 
-(defclass smithy-output-metaclass (smithy-input-metaclass) ())
+(defclass smithy-output-metaclass (smithy-structure-metaclass) ())
 (defclass smithy-output (smithy-structure) ())
 
 (defclass output-member-class (interface-member-class)
