@@ -1,6 +1,7 @@
 (defpackage #:smithy/sdk
   (:use #:smithy/sdk/shapes
-        #:smithy/sdk/operation)
+        #:smithy/sdk/operation
+        #:smithy/sdk/service)
   (:export #:define-type
            #:define-list
            #:define-map
@@ -15,5 +16,6 @@
            #:smithy-structure
            #:smithy-input
            #:smithy-output
+           #:smithy-error
            #:define-service
            #:define-operation))

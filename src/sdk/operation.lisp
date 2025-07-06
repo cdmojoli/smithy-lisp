@@ -31,20 +31,14 @@
                                    :initform nil)
    (response-algorithms :initarg :response-algorithms
                         :initform nil)
-   (endpoint-prefix :initarg :endpoint-prefix
-                    :initform nil)
    (endpoint-host-prefix :initarg :endpoint-host-prefix
-                         :initform nil)
-   (protocol :initarg :protocol
-             :initform nil)))
+                         :initform nil)))
 
 (defun build-request-operation (operation input)
   (with-slots (method uri) operation
     (values
      method
      ;; TODO: Prepend endpoint-host-prefix (and hostLabel)
-     (slot-value operation 'endpoint-prefix)
-     (slot-value operation 'protocol)
      (quri:make-uri :defaults
                     (util:apply-uri-pattern uri (shape:http-label-values input))
                     :query (shape:http-query-values input))
@@ -63,10 +57,7 @@
              (make-instance 'operation
                             :input ',input
                             :output ',output
-                            :errors ',(mapcar (lambda (error-class-name)
-                                                (cons (shape:error-code error-class-name)
-                                                      error-class-name))
-                                              errors)
+                            :errors ',errors
                             :method ,method
                             :uri ,uri
                             :code ,code
@@ -75,9 +66,7 @@
                             :request-checksum-required ,request-checksum-required
                             :request-validation-mode-member ,request-validation-mode-member
                             :response-algorithms ,response-algorithms
-                            :endpoint-prefix (shape:service-endpoint-prefix ,(intern (string '#:*service*)))
-                            :endpoint-host-prefix ,endpoint-host-prefix
-                            :protocol (shape:service-protocol ,(intern (string '#:*service*)))))
+                            :endpoint-host-prefix ,endpoint-host-prefix))
        (defun ,name (&rest args
                      &key ,@(mapcar #'c2mop:slot-definition-name input-slots))
          (declare (ignore ,@(mapcar #'c2mop:slot-definition-name input-slots)))

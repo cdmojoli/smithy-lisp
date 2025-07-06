@@ -25,10 +25,11 @@
            :initarg :target
            :accessor reference-target)))
 
-(defun make-reference (&key target traits)
+(defun make-reference (&key target traits raw-traits)
   (make-instance 'reference
                  :target target
-                 :traits traits))
+                 :traits traits
+                 :raw-traits raw-traits))
 
 (defclass trait (shape)
   ((shape :initarg :shape

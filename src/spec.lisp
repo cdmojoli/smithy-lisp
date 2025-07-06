@@ -30,7 +30,8 @@
                                  :name member-name
                                  :target target
                                  :traits (and traits
-                                              (read-traits traits))))))
+                                              (read-traits traits))
+                                 :raw-traits traits))))
 
 (defun read-reference (object)
   (check-type object assoc:alist)
@@ -40,7 +41,8 @@
     (check-type traits assoc:alist)
     (shape:make-reference :target target
                           :traits (and traits
-                                       (read-traits traits)))))
+                                       (read-traits traits))
+                          :raw-traits traits)))
 
 (eval-when (:compile-toplevel :load-toplevel :execute)
   (defparameter *shape-type-map*
@@ -114,7 +116,8 @@
                                 :operations (map 'list #'read-reference operations)
                                 :errors (map 'list #'read-reference errors)
                                 :traits (and traits
-                                             (read-traits traits)))))
+                                             (read-traits traits))
+                                :raw-traits traits)))
               (t
                ;; Shouldn't be here
                (error "Unknown class: ~S" shape-class)))))

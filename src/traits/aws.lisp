@@ -27,7 +27,8 @@
            #:aws-query-error
            #:aws-query-compatible
            #:ec2-query
-           #:ec2-query-name))
+           #:ec2-query-name
+           #:aws-s3-unwrapped-xml-output))
 (in-package #:smithy/traits/aws)
 
 (defclass aws-trait (trait:trait) ())
@@ -86,3 +87,5 @@
 
 (trait:define-simple-trait (ec2-query "aws.protocols#ec2Query" aws-protocols-trait) boolean)
 (trait:define-simple-trait (ec2-query-name "aws.protocols#ec2QueryName" aws-protocols-trait) string)
+
+(trait:define-simple-trait (aws-s3-unwrapped-xml-output "aws.customizations#s3UnwrappedXmlOutput" aws-trait) boolean)

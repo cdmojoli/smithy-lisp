@@ -61,6 +61,7 @@
      (:file "utils")
      (:file "shapes")
      (:file "operation")
+     (:file "service")
      (:module "protocols"
       :components
       ((:file "base")

@@ -1,7 +1,9 @@
 (defpackage #:smithy/codegen
   (:use #:cl)
   (:import-from #:alexandria
-                #:make-keyword)
+                #:make-keyword
+                #:compose
+                #:starts-with-subseq)
   (:local-nicknames
    (#:shape #:smithy/shapes)
    (#:trait #:smithy/traits)
@@ -162,35 +164,16 @@
   (let ((shape-name (util:shape-id->symbol shape-id)))
     `(sdk:define-service ,shape-name
        :version ,(shape:service-version shape)
-       ,@(and (trait:xml-namespace shape)
-              `(:xml-namespace ,(trait:xml-namespace shape))))))
-
-(defmethod codegen-shape (shape-id (shape shape:aws-service))
-  (let ((shape-name (util:shape-id->symbol shape-id))
-        (auth (cond
-                ((trait:aws-sigv4 shape)
-                 `(:sigv4 ,(trait:aws-sigv4-name (trait:aws-sigv4 shape))))
-                ((trait:aws-sigv4a shape)
-                 `(:sigv4a ,(trait:aws-sigv4a-name (trait:aws-sigv4a shape))))))
-        (protocol (cond
-                    ((trait:rest-json1 shape) :rest-json1)
-                    ((trait:aws-json-1.0 shape) :aws-json-1.0)
-                    ((trait:aws-json-1.1 shape) :aws-json-1.1)
-                    ((trait:rest-xml shape) :rest-xml)
-                    ((trait:aws-query shape) :aws-query)
-                    ((trait:ec2-query shape) :ec2-query))))
-    `(sdk:define-service ,shape-name
-       :version ,(shape:service-version shape)
-       :sdk-id ,(shape:aws-service-sdk-id shape)
-       :cloud-formation-name ,(shape:aws-service-cloud-formation-name shape)
-       :arn-namespace ,(shape:aws-service-arn-namespace shape)
-       :cloud-trail-event-source ,(shape:aws-service-cloud-trail-event-source shape)
-       :doc-id ,(shape:aws-service-doc-id shape)
-       :endpoint-prefix ,(shape:aws-service-endpoint-prefix shape)
-       ,@(and auth
-              `(:auth '(,@auth)))
-       ,@(and protocol
-              `(:protocol ,protocol)))))
+       :title ,(trait:title shape)
+       :operations ',(mapcar (compose #'spec:shape-id->type #'shape:reference-target)
+                             (shape:service-operations shape))
+       :errors ',(mapcar (compose #'spec:shape-id->type #'shape:reference-target)
+                         (shape:service-errors shape))
+       ,@(when (trait:xml-namespace shape)
+           `(:xml-namespace ,(trait:xml-namespace shape)))
+       :traits ',(remove-if (lambda (trait)
+                              (starts-with-subseq "smithy." (car trait)))
+                            (trait:raw-traits shape)))))
 
 (defmethod codegen-shape (shape-id (shape shape:operation))
   (let ((shape-name (util:shape-id->symbol shape-id))

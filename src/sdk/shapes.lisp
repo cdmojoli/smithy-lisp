@@ -25,7 +25,6 @@
            #:smithy-input
            #:smithy-output
            #:smithy-union
-           #:define-service
 
            #:interface-slots
            #:structure-slots
@@ -35,7 +34,6 @@
            #:http-header-values
            #:http-payload-slots
            #:structure-shape-name
-           #:service-xml-namespace
            #:shape-xml-namespace
            #:member-name
            #:member-target-type
@@ -48,9 +46,7 @@
            #:member-xml-namespace
            #:member-timestamp-format
            #:member-http-header
-           #:member-http-prefix-headers
-           #:service-protocol
-           #:service-endpoint-prefix))
+           #:member-http-prefix-headers))
 (in-package #:smithy/sdk/shapes)
 
 (defmacro define-type (name smithy-type &key media-type xml-namespace)
@@ -284,7 +280,8 @@
        ,direct-slots
        (:metaclass smithy-error-metaclass)
        ,@options)
-     (define-condition ,name (,@superclasses smithy-error)
+     ;; TODO: Define a common error class for each service, and inherit it.
+     (define-condition ,name (,@superclasses)
        (,@(mapcar (lambda (slot-definition)
                     (let ((slot-name (car slot-definition)))
                       `(,slot-name :initarg ,(make-keyword slot-name))))
@@ -423,29 +420,3 @@ The map's values must be strings or lists of strings."
                     (disjoin #'member-http-prefix-headers
                              #'member-http-header)))
                  (interface-slots (class-of interface)))))
-
-(defclass service ()
-  ((name :initarg :name)
-   (version :initarg :version)
-   (sdk-id :initarg :sdk-id)
-   (cloud-formation-name :initarg :cloud-formation-name)
-   (arn-namespace :initarg :arn-namespace)
-   (cloud-trail-event-source :initarg :cloud-trail-event-source)
-   (doc-id :initarg :doc-id)
-   (endpoint-prefix :initarg :endpoint-prefix
-                    :accessor service-endpoint-prefix)
-   (auth :initarg :auth)
-   (protocol :initarg :protocol
-             :accessor service-protocol)
-   (xml-namespace :initarg :xml-namespace
-                  :initform nil
-                  :accessor service-xml-namespace)))
-
-(defmacro define-service (name &rest args &key version sdk-id cloud-formation-name arn-namespace cloud-trail-event-source doc-id endpoint-prefix auth protocol xml-namespace)
-  (declare (ignore version sdk-id cloud-formation-name arn-namespace cloud-trail-event-source doc-id endpoint-prefix auth protocol xml-namespace))
-  `(progn
-     (defparameter ,(intern (string '#:*service*))
-       (make-instance 'service
-                      :name ',name
-                      ,@args))
-     ',name))

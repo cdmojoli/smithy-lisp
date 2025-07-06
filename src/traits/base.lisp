@@ -9,6 +9,7 @@
   (:local-nicknames
    (#:assoc #:assoc-utils))
   (:export #:trait
+           #:raw-traits
            #:trait-name
            #:with-traits
            #:traits
@@ -30,7 +31,9 @@
 (defclass with-traits ()
   ((traits :initarg :traits
            :initform '()
-           :accessor traits)))
+           :accessor traits)
+   (raw-traits :initarg :raw-traits
+               :accessor raw-traits)))
 
 (defvar *type-converters* (make-hash-table :test 'eq))
 
