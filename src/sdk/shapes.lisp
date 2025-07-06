@@ -68,11 +68,7 @@
      ,@(when xml-namespace
          `((setf (get ',name :xml-namespace) ,xml-namespace)))
      (defun ,name (members) ;; TODO: Custom condition
-       ,(if member
-            `(assert (every (lambda (member)
-                              (typep member ,member))
-                            members))
-            `(check-type members list))
+       (check-type members list)
        members)
      ',name))
 
@@ -84,14 +80,10 @@
          `((setf (get ',name :xml-namespace) ,xml-namespace)))
      (defun ,name (alist)
        ;; TODO: Custom condition
-       (assert (every (lambda (kv)
-                        ,(if (or key value)
-                             `(and ,@(and key
-                                          `((typep (car kv) ,key)))
-                                   ,@(and value
-                                          `((typep (cdr kv) ,value))))
-                             `(check-type kv cons)))
-                      alist))
+       (assert (and (listp alist)
+                    (every (lambda (kv)
+                             (check-type kv cons))
+                           alist)))
        alist)
      ',name))
 
