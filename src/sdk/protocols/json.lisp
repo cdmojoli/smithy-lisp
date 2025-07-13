@@ -103,29 +103,6 @@
                                                        value
                                                        slot)))))
 
-(defmethod deserialize-output-headers ((json json) output-class headers)
-  (check-type headers hash-table)
-  (let ((header-slots (shape:http-header-slots output-class)))
-    (cond
-      ((null header-slots))
-      ((consp header-slots)
-       (mappend (lambda (slot)
-                  (list (first (c2mop:slot-definition-initargs slot))
-                        (gethash (string-downcase (shape:member-http-header slot)) headers)))
-                header-slots))
-      (t
-       ;; Make an alist as a map
-       (let* ((header-prefix-slot header-slots)
-              (header-prefix
-                (string-downcase
-                 (shape:member-http-prefix-headers header-prefix-slot))))
-         (list (first (c2mop:slot-definition-initargs header-prefix-slot))
-               (loop for header-name being the hash-keys of headers
-                     when (starts-with-subseq header-prefix header-name)
-                       collect (cons
-                                (subseq header-name (length header-prefix))
-                                (gethash header-name headers)))))))))
-
 (defmethod deserialize-output-payload ((json json) output-class payload)
   (let ((payload-slots (shape:http-payload-slots output-class))
         (not-found '#:not-found)
@@ -137,8 +114,10 @@
                   (let ((value (assoc:aget payload (shape:member-name slot) not-found)))
                     (unless (eq not-found value)
                       (list (first (c2mop:slot-definition-initargs slot))
+                            ;; TODO: Map to the target shape
                             value))))
                 payload-slots))
       (t
        (list (first (c2mop:slot-definition-initargs payload-slots))
+             ;; TODO: Map to the target shape
              payload)))))

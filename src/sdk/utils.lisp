@@ -24,7 +24,11 @@
                                               var))
                                      (value
                                        (cdr (or (assoc var data :test 'equal)
-                                                (error "Not exists: ~A" var)))))
+                                                (error "Not exists: ~A" var))))
+                                     (value
+                                       (etypecase value
+                                         (string value)
+                                         (number (write-to-string value)))))
                                 (if greedy
                                     (format nil "~{~A~^/~}"
                                             (mapcar #'quri:url-encode (split-sequence #\/ value)))

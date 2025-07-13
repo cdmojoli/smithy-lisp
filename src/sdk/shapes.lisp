@@ -9,6 +9,7 @@
                 #:disjoin)
   (:local-nicknames
    (#:type #:smithy/sdk/smithy-types)
+   (#:error #:smithy/sdk/errors)
    (#:util #:smithy/sdk/utils))
   (:export #:define-type
            #:define-list
@@ -325,6 +326,9 @@
 (defun http-label-values (input)
   (check-type input smithy-input)
   (mapcar (lambda (slot)
+            (unless (slot-boundp input (c2mop:slot-definition-name slot))
+              (error 'error:missing-http-label
+                     :label-name (c2mop:slot-definition-name slot)))
             (cons
              (member-name slot)
              (slot-value input (c2mop:slot-definition-name slot))))
@@ -351,28 +355,30 @@ The map's values must be strings or lists of strings."
                                             slots))))
     (cond
       (http-query-params-slot
-       (map->query-params
-        (slot-value interface (c2mop:slot-definition-name http-query-params-slot))))
+       (when (slot-boundp interface (c2mop:slot-definition-name http-query-params-slot))
+         (map->query-params
+          (slot-value interface (c2mop:slot-definition-name http-query-params-slot)))))
       (t
        (mappend (lambda (slot)
-                  (let* ((value (slot-value interface (c2mop:slot-definition-name slot)))
-                         (value (if (eq (member-smithy-type slot) 'type:enum)
-                                    (enum-value (member-target-type slot) value)
-                                    value))
-                         (value (util:to-string value (member-smithy-type slot))))
-                    (when value
-                      (typecase value
-                        ;; list is a list as map won't come here.
-                        (list
-                         (mapcar (lambda (v)
-                                   (cons
-                                    (input-member-http-query slot)
-                                    v))
-                                 value))
-                        (otherwise
-                         (list (cons
-                                (input-member-http-query slot)
-                                value)))))))
+                  (when (slot-boundp interface (c2mop:slot-definition-name slot))
+                    (let* ((value (slot-value interface (c2mop:slot-definition-name slot)))
+                           (value (if (eq (member-smithy-type slot) 'type:enum)
+                                      (enum-value (member-target-type slot) value)
+                                      value))
+                           (value (util:to-string value (member-smithy-type slot))))
+                      (when value
+                        (typecase value
+                          ;; list is a list as map won't come here.
+                          (list
+                           (mapcar (lambda (v)
+                                     (cons
+                                      (input-member-http-query slot)
+                                      v))
+                                   value))
+                          (otherwise
+                           (list (cons
+                                  (input-member-http-query slot)
+                                  value))))))))
                 http-query-slots)))))
 
 (defun http-header-slots (interface)
@@ -388,28 +394,30 @@ The map's values must be strings or lists of strings."
     (cond
       ((listp http-header-slots)
        (mappend (lambda (slot)
-                  (let* ((value (slot-value interface (c2mop:slot-definition-name slot)))
-                         (value (if (eq (member-smithy-type slot) 'type:enum)
-                                    (enum-value (member-target-type slot) value)
-                                    value))
-                         (value (util:to-string value (member-smithy-type slot))))
-                    (when value
-                      (list
-                       (cons (member-http-header slot)
-                             (typecase value
-                               (cons (format nil "~{~A~^, ~}" value))
-                               (otherwise
-                                value)))))))
+                  (when (slot-boundp interface (c2mop:slot-definition-name slot))
+                    (let* ((value (slot-value interface (c2mop:slot-definition-name slot)))
+                           (value (if (eq (member-smithy-type slot) 'type:enum)
+                                      (enum-value (member-target-type slot) value)
+                                      value))
+                           (value (util:to-string value (member-smithy-type slot))))
+                      (when value
+                        (list
+                         (cons (member-http-header slot)
+                               (typecase value
+                                 (cons (format nil "~{~A~^, ~}" value))
+                                 (otherwise
+                                  value))))))))
                 http-header-slots))
       (t
-       (let* ((http-prefix-headers-slot http-header-slots)
-              (header-prefix (member-http-prefix-headers http-prefix-headers-slot))
-              (value
-                (slot-value interface (c2mop:slot-definition-name http-prefix-headers-slot))))
-         (mapcar (lambda (kv)
-                   (cons (format nil "~(~A~A~)" header-prefix (car kv))
-                         (cdr kv)))
-                 value))))))
+       (let ((http-prefix-headers-slot http-header-slots))
+         (when (slot-boundp interface (c2mop:slot-definition-name http-prefix-headers-slot))
+           (let ((header-prefix (member-http-prefix-headers http-prefix-headers-slot))
+                 (value
+                   (slot-value interface (c2mop:slot-definition-name http-prefix-headers-slot))))
+             (mapcar (lambda (kv)
+                       (cons (format nil "~(~A~A~)" header-prefix (car kv))
+                             (cdr kv)))
+                     value))))))))
 
 (defun http-payload-slots (interface)
   (check-type interface (or smithy-input smithy-output))

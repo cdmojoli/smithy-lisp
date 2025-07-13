@@ -6,6 +6,7 @@
    (#:shape #:smithy/sdk/shapes))
   (:export #:define-operation
            #:invoke-operation
+           #:operation-name
            #:operation-input
            #:operation-output
            #:operation-errors
@@ -17,7 +18,9 @@
 (defvar *operations* (make-hash-table :test 'eq))
 
 (defclass operation ()
-  ((input :initarg :input
+  ((name :initarg :name
+         :reader operation-name)
+   (input :initarg :input
           :reader operation-input)
    (output :initarg :output
            :reader operation-output)
@@ -68,6 +71,7 @@
     `(progn
        (setf (gethash ',name *operations*)
              (make-instance 'operation
+                            :name ',name
                             :input ',input
                             :output ',output
                             :errors ',errors

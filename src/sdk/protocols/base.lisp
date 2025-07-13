@@ -2,7 +2,9 @@
   (:use #:cl)
   (:import-from #:alexandria
                 #:ensure-cons
-                #:with-gensyms)
+                #:with-gensyms
+                #:mappend
+                #:starts-with-subseq)
   (:local-nicknames
    (#:shape #:smithy/sdk/shapes)
    (#:operation #:smithy/sdk/operation)
@@ -30,11 +32,11 @@
 (defmethod initialize-instance :after ((protocol-class protocol-metaclass)
                                        &rest initargs &key protocol-id &allow-other-keys)
   (declare (ignore initargs))
-  (setf (gethash protocol-id *protocols*)
+  (setf (gethash (first protocol-id) *protocols*)
         protocol-class))
 
 (defun find-protocol (protocol-id)
-  (find-class (gethash protocol-id *protocols*)))
+  (gethash protocol-id *protocols*))
 
 (defclass protocol () ())
 
@@ -43,7 +45,6 @@
 
 (defgeneric make-request (protocol service operation input)
   (:method (protocol service operation input)
-    (declare (ignorable protocol))
     (http:make-request
      :method (operation:operation-method operation)
      ;; TODO: Prepend endpoint-host-prefix (and hostLabel)
@@ -52,7 +53,9 @@
                                         (shape:http-label-values input))
      :query (shape:http-query-values input)
      :headers (shape:http-header-values input)
-     :payload (serialize-input protocol service input))))
+     :payload (serialize-input
+               (make-instance protocol) ;; XXX: perhaps, protocol shouldn't be defined as a class.
+               service input))))
 
 (defgeneric parse-response (protocol operation response)
   (:method (protocol operation response)
@@ -80,8 +83,10 @@
 (defgeneric send-request (protocol request))
 
 (defun operation:invoke-operation (operation input)
-  (let* ((service (service:operation-service operation))
+  (let* ((service (service:operation-service (operation:operation-name operation)))
          (protocol (find-protocol (service:service-protocol service))))
+    (unless protocol
+      (error "Unknown protocol: ~A" (service:service-protocol service)))
     (parse-response protocol
                     operation
                     (send-request
@@ -104,5 +109,28 @@
                       ,@body))
                  (ensure-cons smithy-types)))))
 
-(defgeneric deserialize-output-headers (protocol output-class headers))
+(defgeneric deserialize-output-headers (protocol output-class headers)
+  (:method (protocol output-class headers)
+    (check-type headers hash-table)
+    (let ((header-slots (shape:http-header-slots output-class)))
+      (cond
+        ((null header-slots))
+        ((consp header-slots)
+         (mappend (lambda (slot)
+                    (list (first (c2mop:slot-definition-initargs slot))
+                          (gethash (string-downcase (shape:member-http-header slot)) headers)))
+                  header-slots))
+        (t
+         ;; Make an alist as a map
+         (let* ((header-prefix-slot header-slots)
+                (header-prefix
+                  (string-downcase
+                   (shape:member-http-prefix-headers header-prefix-slot))))
+           (list (first (c2mop:slot-definition-initargs header-prefix-slot))
+                 (loop for header-name being the hash-keys of headers
+                       when (starts-with-subseq header-prefix header-name)
+                         collect (cons
+                                  (subseq header-name (length header-prefix))
+                                  (gethash header-name headers))))))))))
+
 (defgeneric deserialize-output-payload (protocol output-class payload))

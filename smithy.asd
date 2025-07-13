@@ -59,6 +59,7 @@
     :components
     ((:file "smithy-types")
      (:file "utils")
+     (:file "errors")
      (:file "shapes")
      (:file "operation")
      (:file "service")
