@@ -66,7 +66,8 @@
      (:module "protocols"
       :components
       ((:file "base")
-       (:file "json")))))
+       (:file "json")
+       (:file "xml")))))
    (:file "sdk")))
 
 (defsystem "smithy/tests"
