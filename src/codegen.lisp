@@ -13,6 +13,11 @@
   (:export #:codegen-shape))
 (in-package #:smithy/codegen)
 
+(defun convert-xml-namespace-trait (namespace)
+  (when namespace
+    `(:xml-namespace '(:uri ,(trait:xml-namespace-uri namespace)
+                       :prefix ,(trait:xml-namespace-prefix namespace)))))
+
 (defgeneric codegen-shape (shape-id shape)
   (:method (shape-id shape)
     (when shape
@@ -23,17 +28,15 @@
        ,(class-name (class-of shape))
      ,@(and (trait:media-type shape)
             `(:media-type ,(trait:media-type shape)))
-     ,@(and (trait:xml-namespace shape)
-            `(:xml-namespace ,(trait:xml-namespace shape)))))
+     ,@(convert-xml-namespace-trait (trait:xml-namespace shape))))
 
 (defmethod codegen-shape (shape-id (shape shape:list))
   (let* ((ref (shape:list-member shape))
          (member-type
            (spec:shape-id->type (shape:reference-target ref)))
          (shape-name (util:shape-id->symbol shape-id)))
-    `(sdk:define-list ,shape-name :member ',member-type
-       ,@(and (trait:xml-namespace shape)
-              `(:xml-namespace ,(trait:xml-namespace shape))))))
+    `(sdk:define-list ,shape-name :member ,member-type
+       ,@(convert-xml-namespace-trait (trait:xml-namespace shape)))))
 
 (defmethod codegen-shape (shape-id (shape shape:map))
   (let* ((shape-name (util:shape-id->symbol shape-id))
@@ -42,9 +45,8 @@
          (key-type (spec:shape-id->type (shape:reference-target key-ref)))
          (value-type (and value-ref
                           (spec:shape-id->type (shape:reference-target value-ref)))))
-    `(sdk:define-map ,shape-name :key ',key-type :value ',value-type
-       ,@(and (trait:xml-namespace shape)
-              `(:xml-namespace ,(trait:xml-namespace shape))))))
+    `(sdk:define-map ,shape-name :key ,key-type :value ,value-type
+       ,@(convert-xml-namespace-trait (trait:xml-namespace shape)))))
 
 (defmethod codegen-shape (shape-id (shape shape:enum))
   (let ((shape-name (util:shape-id->symbol shape-id)))
@@ -109,10 +111,7 @@
                                 '(:xml-flattened t))
                          ,@(and (trait:xml-attribute member)
                                 '(:xml-attribute t))
-                         ,@(and (trait:xml-namespace member)
-                                (let ((namespace (trait:xml-namespace member)))
-                                  `(:xml-namespace '(:uri ,(trait:xml-namespace-uri namespace)
-                                                     :prefix ,(trait:xml-namespace-prefix namespace))))))))
+                         ,@(convert-xml-namespace-trait (trait:xml-namespace member)))))
                    (shape:members shape)))
         (:shape-name ,shape-name)
         ,@(and (trait:error shape)
@@ -123,8 +122,7 @@
                                      (t (error "Can't determine the response error code")))))))
         ,@(and (trait:xml-name shape)
                `((:xml-name ,(trait:xml-name shape))))
-        ,@(and (trait:xml-namespace shape)
-               `((:xml-namespace ,(trait:xml-namespace shape))))))))
+        ,@(convert-xml-namespace-trait (trait:xml-namespace shape))))))
 
 (defmethod codegen-shape (shape-id (shape shape:union))
   (multiple-value-bind (shape-name namespace)
@@ -144,21 +142,14 @@
                                 `(:json-name ,(trait:json-name member)))
                           ,@(and (trait:xml-name member)
                                  `(:xml-name ,(trait:xml-name member)))
-                          ,@(and (trait:xml-namespace member)
-                                 (let ((namespace (trait:xml-namespace member)))
-                                   `(:xml-namespace '(:uri ,(trait:xml-namespace-uri namespace)
-                                                      :prefix ,(trait:xml-namespace-prefix namespace)))))
-
+                          ,@(convert-xml-namespace-trait (trait:xml-namespace member))
                           ,@(and (trait:xml-flattened member)
                                  '(:xml-flattened t)))))
                     (shape:members shape)))
          (:shape-name ,shape-name)
          ,@(and (trait:xml-name shape)
                 `(:xml-name ,(trait:xml-name shape)))
-         ,@(and (trait:xml-namespace shape)
-                (let ((namespace (trait:xml-namespace shape)))
-                  `(:xml-namespace '(:uri ,(trait:xml-namespace-uri namespace)
-                                     :prefix ,(trait:xml-namespace-prefix namespace)))))))))
+         ,@(convert-xml-namespace-trait (trait:xml-namespace shape))))))
 
 (defmethod codegen-shape (shape-id (shape shape:service))
   (let ((shape-name (util:shape-id->symbol shape-id)))
@@ -170,8 +161,7 @@
        ,@(when (shape:service-errors shape)
            `(:errors ',(mapcar (compose #'spec:shape-id->type #'shape:reference-target)
                                (shape:service-errors shape))))
-       ,@(when (trait:xml-namespace shape)
-           `(:xml-namespace ,(trait:xml-namespace shape)))
+       ,@(convert-xml-namespace-trait (trait:xml-namespace shape))
        :traits ',(remove-if (lambda (trait)
                               (starts-with-subseq "smithy." (car trait)))
                             (trait:raw-traits shape)))))
