@@ -5,6 +5,8 @@
                 #:serialize-input
                 #:serialize-data-as
                 #:protocol
+                #:encode-payload
+                #:decode-payload
                 #:deserialize-output-headers
                 #:deserialize-output-payload)
   (:import-from #:alexandria
@@ -103,10 +105,16 @@
                                                        value
                                                        slot)))))
 
+(defmethod additional-headers ((json json) input)
+  (declare (ignore input))
+  `((:content-type . "application/json")))
+
+(defmethod decode-payload ((json json) payload)
+  (json:parse payload))
+
 (defmethod deserialize-output-payload ((json json) output-class payload)
   (let ((payload-slots (shape:http-payload-slots output-class))
-        (not-found '#:not-found)
-        (payload (json:parse payload)))
+        (not-found '#:not-found))
     (cond
       ((null payload-slots))
       ((consp payload-slots)

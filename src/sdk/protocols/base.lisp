@@ -10,8 +10,7 @@
    (#:operation #:smithy/sdk/operation)
    (#:service #:smithy/sdk/service)
    (#:util #:smithy/sdk/utils)
-   (#:http #:smithy/sdk/http)
-   (#:assoc #:assoc-utils))
+   (#:http #:smithy/sdk/http))
   (:export #:protocol
            #:protocol-metaclass
            #:find-protocol
@@ -20,6 +19,10 @@
            #:serialize-input
            #:serialize-data-as
            #:define-serialize-rule
+           #:find-error-shape
+           #:additional-headers
+           #:decode-payload
+           #:encode-payload
            #:deserialize-output-headers
            #:deserialize-output-payload))
 (in-package #:smithy/sdk/protocols/base)
@@ -43,44 +46,60 @@
 (defmethod c2mop:validate-superclass ((class protocol-metaclass) (super standard-class))
   t)
 
+(defgeneric additional-headers (protocol input)
+  (:method (protocol input)
+    nil))
+
 (defgeneric make-request (protocol service operation input)
   (:method (protocol service operation input)
     (http:make-request
      :method (operation:operation-method operation)
      ;; TODO: Prepend endpoint-host-prefix (and hostLabel)
+     ;; TODO: operation can have a @endpoint trait
      :host-prefix nil
      :path-info (util:apply-uri-pattern (operation:operation-uri operation)
                                         (shape:http-label-values input))
      :query (shape:http-query-values input)
-     :headers (shape:http-header-values input)
+     :headers (append
+               (additional-headers protocol input)
+               (shape:http-header-values input))
      :payload (serialize-input
                (make-instance protocol) ;; XXX: perhaps, protocol shouldn't be defined as a class.
                service input))))
 
+(defgeneric decode-payload (protocol payload))
+
+(defgeneric encode-payload (protocol payload))
+
+(defgeneric find-error-shape (protocol operation status headers parsed-payload))
+
+(defgeneric send-request (protocol request))
+
+(defgeneric serialize-input (protocol service input))
+
+(defgeneric serialize-data-as (protocol smithy-type data &optional target-type))
+
 (defgeneric parse-response (protocol operation response)
   (:method (protocol operation response)
-    (let ((status (http:response-status response))
-          (headers (http:response-headers response))
-          (payload (http:response-payload response)))
+    (let* ((status (http:response-status response))
+           (headers (http:response-headers response))
+           (payload (http:response-payload response))
+           (parsed-payload (decode-payload protocol payload)))
       (cond
-        ;; NOTE: It may be better to have a function to dispatch with the operation and a status code.
         ((<= 200 status 299)
          (let* ((output-class-name (operation:operation-output operation))
                 (output-class (find-class output-class-name)))
            (apply #'make-instance output-class-name
                   (append (deserialize-output-headers protocol output-class headers)
-                          (deserialize-output-payload protocol output-class payload)))))
+                          (deserialize-output-payload protocol output-class parsed-payload)))))
         (t
-         (let* ((error-class-name (or (assoc:aget (operation:operation-errors operation) status)
-                                      (error "Undefined error class for ~A" status)))
+         (let* ((error-class-name (find-error-shape protocol operation status headers parsed-payload))
                 (error-class (find-class error-class-name)))
            (error
             (shape:make-error-condition
              (apply #'make-instance error-class-name
                     (append (deserialize-output-headers protocol error-class headers)
-                            (deserialize-output-payload protocol error-class payload)))))))))))
-
-(defgeneric send-request (protocol request))
+                            (deserialize-output-payload protocol error-class parsed-payload)))))))))))
 
 (defun operation:invoke-operation (operation input)
   (let* ((service (service:operation-service (operation:operation-name operation)))
@@ -95,10 +114,6 @@
                                    service
                                    operation
                                    input)))))
-
-(defgeneric serialize-input (protocol service input))
-
-(defgeneric serialize-data-as (protocol smithy-type data &optional target-type))
 
 (defmacro define-serialize-rule ((protocol-class smithy-types) (data &optional target-type) &body body)
   (with-gensyms (protocol ignore)
@@ -133,4 +148,4 @@
                                   (subseq header-name (length header-prefix))
                                   (gethash header-name headers))))))))))
 
-(defgeneric deserialize-output-payload (protocol output-class payload))
+(defgeneric deserialize-output-payload (protocol output-class parsed-payload))
