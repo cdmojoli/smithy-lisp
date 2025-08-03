@@ -1,6 +1,7 @@
 (defpackage #:smithy/json
   (:use #:cl)
   (:export #:parse
+           #:encode
            #:true
            #:false))
 (in-package #:smithy/json)
@@ -25,3 +26,7 @@
         (json:*json-identifier-name-to-lisp* #'identity)
         (json:*identifier-name-to-key* #'identity))
     (json:decode-json-from-source input)))
+
+(defun encode (data)
+  (with-output-to-string (s)
+    (json:encode-json data s)))

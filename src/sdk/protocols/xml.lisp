@@ -4,14 +4,16 @@
                 #:define-serialize-rule
                 #:serialize-data-as
                 #:serialize-input
-                #:protocol)
+                #:protocol
+                #:encode-payload)
   (:import-from #:alexandria
                 #:mappend
                 #:ensure-list
                 #:ensure-car)
   (:local-nicknames
    (#:shape #:smithy/sdk/shapes)
-   (#:type #:smithy/sdk/smithy-types))
+   (#:type #:smithy/sdk/smithy-types)
+   (#:xmle #:xml-emitter))
   (:export #:xml))
 (in-package #:smithy/sdk/protocols/xml)
 
@@ -155,24 +157,43 @@
                     :namespace uri
                     :prefix prefix))))
 
+(defmethod encode-payload ((xml xml) payload)
+  (labels ((to-xml (elem)
+             (etypecase elem
+               (xml-tag
+                (xmle:with-tag ((xml-tag-name payload)
+                                (append
+                                 (mapcar (lambda (kv)
+                                           (list (car kv) (cdr kv)))
+                                         (xml-tag-attributes payload))
+                                 (when (xml-tag-namespace payload)
+                                   (list (format nil "xmlns~@[:~A~]"
+                                                 (xml-tag-prefix payload))
+                                         (xml-tag-namespace payload)))))
+                  (map nil #'to-xml
+                       (ensure-list (xml-tag-body payload)))))
+               (string
+                (xml-emitter:xml-out elem)))))
+    (to-xml payload)))
+
 (defmethod serialize-input ((xml xml) service input)
   (declare (ignore service))
-  (let ((slots (shape:http-payload-slots input)))
-    (cond
-      ((listp slots)
-       (mappend (lambda (slot)
-                  (serialize-xml-member-slot xml input slot))
-                slots))
-      (t
-       (let ((slot slots))
-         (serialize-data-as xml
-                            (shape:member-smithy-type slot)
-                            (slot-value input (c2mop:slot-definition-name slot))
-                            (shape:member-target-type slot)))))))
+  (encode-payload
+   xml
+   (serialize-data-as xml
+                      'shape:smithy-structure
+                      input)))
 
 (define-serialize-rule ((xml xml) shape:smithy-union) (value)
-  (loop for slot in (shape:structure-slots (class-of value))
-        when (slot-boundp value (c2mop:slot-definition-name slot))
-          do (return (list (serialize-xml-member-slot xml
-                                                      value
-                                                      slot)))))
+  (let ((xml-tag-name (or (shape:member-xml-name value)
+                          (shape:member-name value))))
+    (destructuring-bind
+          (&key uri prefix) (shape:member-xml-namespace value)
+      (make-xml-tag xml-tag-name
+                    (loop for slot in (shape:structure-slots (class-of value))
+                          when (slot-boundp value (c2mop:slot-definition-name slot))
+                          do (return (list (serialize-xml-member-slot xml
+                                                                      value
+                                                                      slot))))
+                    :namespace uri
+                    :prefix prefix))))

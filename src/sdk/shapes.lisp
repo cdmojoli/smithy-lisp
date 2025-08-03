@@ -383,11 +383,14 @@ The map's values must be strings or lists of strings."
                 http-query-slots)))))
 
 (defun http-header-slots (interface)
-  (remove-if-not (disjoin #'member-http-prefix-headers #'member-http-header)
-                 (interface-slots (class-of interface))))
+  (let ((metaclass (etypecase interface
+                     (smithy-input (class-of interface))
+                     (smithy-output-metaclass interface))))
+    (remove-if-not (disjoin #'member-http-prefix-headers #'member-http-header)
+                   (interface-slots metaclass))))
 
 (defun http-header-values (interface)
-  (check-type interface (or smithy-input smithy-output))
+  (check-type interface smithy-input)
   (let ((http-header-slots (http-header-slots interface)))
     (mappend (lambda (slot)
                (when (slot-boundp interface (c2mop:slot-definition-name slot))
@@ -416,18 +419,20 @@ The map's values must be strings or lists of strings."
              http-header-slots)))
 
 (defun http-payload-slots (interface)
-  (check-type interface (or smithy-input smithy-output))
-  (or (find-if #'member-http-payload
-               (c2mop:class-direct-slots (class-of interface)))
-      (remove-if (etypecase interface
-                   (smithy-input
-                    (disjoin #'input-member-http-label
-                             #'input-member-http-query
-                             #'input-member-http-query-params
-                             #'input-member-host-label
-                             #'member-http-prefix-headers
-                             #'member-http-header))
-                   (smithy-output
-                    (disjoin #'member-http-prefix-headers
-                             #'member-http-header)))
-                 (interface-slots (class-of interface)))))
+  (let ((metaclass (etypecase interface
+                     (smithy-input (class-of interface))
+                     (smithy-output-metaclass interface))))
+    (or (find-if #'member-http-payload
+                 (c2mop:class-direct-slots metaclass))
+        (remove-if (etypecase interface
+                     (smithy-input
+                      (disjoin #'input-member-http-label
+                               #'input-member-http-query
+                               #'input-member-http-query-params
+                               #'input-member-host-label
+                               #'member-http-prefix-headers
+                               #'member-http-header))
+                     (smithy-output-metaclass
+                      (disjoin #'member-http-prefix-headers
+                               #'member-http-header)))
+                   (interface-slots metaclass)))))

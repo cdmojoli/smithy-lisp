@@ -1,5 +1,6 @@
 (defsystem "smithy"
   :depends-on ("smithy/sdk"
+               "smithy/utils"
                "alexandria"
                "closer-mop"
                "split-sequence"
@@ -9,8 +10,7 @@
   :pathname "src"
   :serial t
   :components
-  ((:file "utils")
-   (:file "json")
+  ((:file "json")
    (:module "traits-subpackages"
     :pathname "traits"
     :components
@@ -41,13 +41,23 @@
    (:file "main"))
   :in-order-to ((test-op (test-op "smithy/tests"))))
 
+(defsystem "smithy/utils"
+  :depends-on ("kebab"
+               "alexandria"
+               "split-sequence")
+  :pathname "src"
+  :components
+  ((:file "utils")))
+
 (defsystem "smithy/sdk"
-  :depends-on ("alexandria"
+  :depends-on ("smithy/utils"
+               "alexandria"
                "closer-mop"
                "quri"
                "cl-ppcre"
                "local-time"
                "cl-json"
+               "xml-emitter"
                "cl-base64"
                "assoc-utils")
   :pathname "src"

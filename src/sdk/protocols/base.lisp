@@ -52,20 +52,23 @@
 
 (defgeneric make-request (protocol service operation input)
   (:method (protocol service operation input)
-    (http:make-request
-     :method (operation:operation-method operation)
-     ;; TODO: Prepend endpoint-host-prefix (and hostLabel)
-     ;; TODO: operation can have a @endpoint trait
-     :host-prefix nil
-     :path-info (util:apply-uri-pattern (operation:operation-uri operation)
-                                        (shape:http-label-values input))
-     :query (shape:http-query-values input)
-     :headers (append
-               (additional-headers protocol input)
-               (shape:http-header-values input))
-     :payload (serialize-input
-               (make-instance protocol) ;; XXX: perhaps, protocol shouldn't be defined as a class.
-               service input))))
+    (let ((protocol (make-instance protocol)))
+      (http:make-request
+       :method (operation:operation-method operation)
+       ;; TODO: Prepend endpoint-host-prefix (and hostLabel)
+       ;; TODO: operation can have a @endpoint trait
+       :host-prefix nil
+       :path-info (util:apply-uri-pattern (operation:operation-uri operation)
+                                          (shape:http-label-values input))
+       :query (shape:http-query-values input)
+       :headers (append
+                 (additional-headers protocol input)
+                 (shape:http-header-values input))
+       :payload (encode-payload
+                 protocol
+                 (serialize-input
+                  protocol
+                  service input))))))
 
 (defgeneric decode-payload (protocol payload))
 

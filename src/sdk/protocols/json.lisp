@@ -11,7 +11,8 @@
                 #:deserialize-output-payload)
   (:import-from #:alexandria
                 #:mappend
-                #:starts-with-subseq)
+                #:starts-with-subseq
+                #:ensure-car)
   (:local-nicknames
    (#:json #:smithy/json)
    (#:shape #:smithy/sdk/shapes)
@@ -85,7 +86,6 @@
 (defmethod serialize-input ((json json) service input)
   (declare (ignore service))
   (let ((slots (shape:http-payload-slots input)))
-    ;; TODO: json encode
     (cond
       ((listp slots)
        (mappend (lambda (slot)
@@ -109,23 +109,37 @@
   (declare (ignore input))
   `((:content-type . "application/json")))
 
+(defmethod encode-payload ((json json) payload)
+  (json:encode payload))
+
 (defmethod decode-payload ((json json) payload)
   (json:parse payload))
 
 (defmethod deserialize-output-payload ((json json) output-class payload)
-  (let ((payload-slots (shape:http-payload-slots output-class))
-        (not-found '#:not-found))
-    (cond
-      ((null payload-slots))
-      ((consp payload-slots)
-       (mappend (lambda (slot)
-                  (let ((value (assoc:aget payload (shape:member-name slot) not-found)))
-                    (unless (eq not-found value)
-                      (list (first (c2mop:slot-definition-initargs slot))
-                            ;; TODO: Map to the target shape
-                            value))))
-                payload-slots))
-      (t
-       (list (first (c2mop:slot-definition-initargs payload-slots))
-             ;; TODO: Map to the target shape
-             payload)))))
+  (let ((not-found '#:not-found))
+    (labels ((make-object-initarg-with-slot (slot value)
+               (list (first (c2mop:slot-definition-initargs slot))
+                     (case (ensure-car (shape:member-smithy-type slot))
+                       ((shape:smithy-structure shape:smithy-union)
+                        (let ((target-class (find-class (shape:member-target-type slot))))
+                          (make-object target-class
+                                       (shape:structure-slots target-class)
+                                       value)))
+                       (otherwise
+                        value))))
+             (make-object (output-class slots payload)
+               (cond
+                 ((null slots))
+                 ((consp slots)
+                  (apply #'make-instance output-class
+                         (mappend (lambda (slot)
+                                    (let ((value (assoc:aget payload (shape:member-name slot) not-found)))
+                                      (unless (eq not-found value)
+                                        (make-object-initarg-with-slot slot value))))
+                                  slots)))
+                 (t
+                  (apply #'make-instance output-class
+                         (make-object-initarg-with-slot slots payload))))))
+      (make-object output-class
+                   (shape:http-payload-slots output-class)
+                   payload))))

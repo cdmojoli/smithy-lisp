@@ -18,6 +18,14 @@
   (:metaclass base:protocol-metaclass)
   (:protocol-id :rest-json1))
 
+(defmethod base:encode-payload ((json rest-json1) payload)
+  (typecase payload
+    ((or string
+         (vector (unsigned-byte 8)))
+     payload)
+    (otherwise
+     (call-next-method))))
+
 (defmethod base:additional-headers ((json rest-json1) input)
   (list
    (cons :content-type
@@ -29,7 +37,7 @@
               (let ((slot slots))
                 (or (get (shape:member-target-type slot) :media-type)
                     (case (ensure-car (shape:member-smithy-type slot))
-                      (type:string "text/plain")
+                      ((type:string type:enum) "text/plain")
                       (type:blob "application/octet-stream")
                       (type:document "application/json")
                       (shape:smithy-structure "application/json")
