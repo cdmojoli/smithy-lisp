@@ -54,6 +54,7 @@
   (:method (protocol service operation input)
     (let ((protocol (make-instance protocol)))
       (http:make-request
+       :service-name service
        :method (operation:operation-method operation)
        :host-prefix (operation:operation-host-prefix operation
                                                      (shape:http-label-values input))

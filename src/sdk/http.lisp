@@ -1,6 +1,7 @@
 (defpackage #:smithy/sdk/http
   (:use #:cl)
   (:export #:request
+           #:request-service-name
            #:request-method
            #:request-host-prefix
            #:request-path-info
@@ -16,6 +17,7 @@
 (in-package #:smithy/sdk/http)
 
 (defstruct request
+  service-name
   method
   host-prefix
   path-info
