@@ -6,6 +6,7 @@
                 #:make-keyword
                 #:mappend
                 #:ensure-car
+                #:ensure-list
                 #:disjoin)
   (:import-from #:assoc-utils)
   (:local-nicknames
@@ -63,31 +64,51 @@
        ,@(when xml-namespace
            `((setf (get ',name :xml-namespace) ,xml-namespace))))))
 
-(defmacro define-list (name &key member xml-namespace)
-  `(progn
-     (deftype ,name () 'list)
-     (setf (get ',name :smithy-type) '(type:list ,member))
-     ,@(when xml-namespace
-         `((setf (get ',name :xml-namespace) ,xml-namespace)))
-     (defun ,name (members) ;; TODO: Custom condition
-       (check-type members list)
-       members)
-     ',name))
+(defmacro define-list (name &key member xml-name xml-namespace)
+  (multiple-value-bind (member-type member-xml-name)
+      (destructuring-bind (member-type &key xml-name)
+          (ensure-list member)
+        (values member-type xml-name))
+    `(progn
+       (deftype ,name () 'list)
+       (setf (get ',name :smithy-type) '(type:list ,member-type))
+       ,@(when xml-name
+           `((setf (get ',name :xml-name) ,xml-name)))
+       ,@(when member-xml-name
+           `((setf (get ',name :member-xml-name) ',member-xml-name)))
+       ,@(when xml-namespace
+           `((setf (get ',name :xml-namespace) ,xml-namespace)))
+       (defun ,name (members) ;; TODO: Custom condition
+         (check-type members list)
+         members)
+       ',name)))
 
 (defmacro define-map (name &key key value xml-namespace)
-  `(progn
-     (deftype ,name () 'list) ;; alist
-     (setf (get ',name :smithy-type) '(type:map ,key ,value))
-     ,@(when xml-namespace
-         `((setf (get ',name :xml-namespace) ,xml-namespace)))
-     (defun ,name (alist)
-       ;; TODO: Custom condition
-       (assert (and (listp alist)
-                    (every (lambda (kv)
-                             (check-type kv cons))
-                           alist)))
-       alist)
-     ',name))
+  (multiple-value-bind (key-type key-xml-name)
+      (destructuring-bind (key-type &key xml-name)
+          (ensure-list key)
+        (values key-type xml-name))
+    (multiple-value-bind (value-type value-xml-name)
+        (destructuring-bind (value-type &key xml-name)
+            (ensure-list value)
+          (values value-type xml-name))
+      `(progn
+         (deftype ,name () 'list) ;; alist
+         (setf (get ',name :smithy-type) '(type:map ,key-type ,value-type))
+         ,@(when key-xml-name
+             `((setf (get ',name :key-xml-name) ,key-xml-name)))
+         ,@(when value-xml-name
+             `((setf (get ',name :value-xml-name) ,value-xml-name)))
+         ,@(when xml-namespace
+             `((setf (get ',name :xml-namespace) ,xml-namespace)))
+         (defun ,name (alist)
+           ;; TODO: Custom condition
+           (assert (and (listp alist)
+                        (every (lambda (kv)
+                                 (check-type kv cons))
+                               alist)))
+           alist)
+         ',name))))
 
 (defgeneric enum (id value))
 (defgeneric enum-value (id enum))

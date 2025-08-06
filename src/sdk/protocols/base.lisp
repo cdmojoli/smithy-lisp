@@ -55,9 +55,8 @@
     (let ((protocol (make-instance protocol)))
       (http:make-request
        :method (operation:operation-method operation)
-       ;; TODO: Prepend endpoint-host-prefix (and hostLabel)
-       ;; TODO: operation can have a @endpoint trait
-       :host-prefix nil
+       :host-prefix (operation:operation-host-prefix operation
+                                                     (shape:http-label-values input))
        :path-info (util:apply-uri-pattern (operation:operation-uri operation)
                                           (shape:http-label-values input))
        :query (shape:http-query-values input)

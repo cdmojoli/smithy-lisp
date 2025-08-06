@@ -35,7 +35,12 @@
          (member-type
            (spec:shape-id->type (shape:reference-target ref)))
          (shape-name (util:shape-id->symbol shape-id)))
-    `(sdk:define-list ,shape-name :member ,member-type
+    `(sdk:define-list ,shape-name
+       :member ,(if (trait:xml-name ref)
+                    `(,member-type :xml-name ,(trait:xml-name ref))
+                    member-type)
+       ,@(and (trait:xml-name shape)
+              `(:xml-name ,(trait:xml-name shape)))
        ,@(convert-xml-namespace-trait (trait:xml-namespace shape)))))
 
 (defmethod codegen-shape (shape-id (shape shape:map))
@@ -45,7 +50,13 @@
          (key-type (spec:shape-id->type (shape:reference-target key-ref)))
          (value-type (and value-ref
                           (spec:shape-id->type (shape:reference-target value-ref)))))
-    `(sdk:define-map ,shape-name :key ,key-type :value ,value-type
+    `(sdk:define-map ,shape-name
+       :key ,(if (trait:xml-name key-ref)
+                 `(,key-type :xml-name ,(trait:xml-name key-ref))
+                 key-type)
+       :value ,(if (trait:xml-name value-ref)
+                   `(,value-type :xml-name ,(trait:xml-name value-ref))
+                   value-type)
        ,@(convert-xml-namespace-trait (trait:xml-namespace shape)))))
 
 (defmethod codegen-shape (shape-id (shape shape:enum))

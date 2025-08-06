@@ -133,7 +133,10 @@
                  ((consp slots)
                   (apply #'make-instance output-class
                          (mappend (lambda (slot)
-                                    (let ((value (assoc:aget payload (shape:member-name slot) not-found)))
+                                    (let ((value (assoc:aget payload
+                                                             (or (shape:member-json-name slot)
+                                                                 (shape:member-name slot))
+                                                             not-found)))
                                       (unless (eq not-found value)
                                         (make-object-initarg-with-slot slot value))))
                                   slots)))

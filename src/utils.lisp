@@ -25,7 +25,7 @@
 
 (defun shape-name->symbol (shape-name &optional package)
   (intern (string-upcase (kebab:to-lisp-case shape-name))
-          package))
+          (or package *package*)))
 
 (defun shape-id->symbol (shape-id)
   (shape-name->symbol (parse-shape-id shape-id)))

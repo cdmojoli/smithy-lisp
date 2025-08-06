@@ -3,7 +3,8 @@
   (:import-from #:alexandria
                 #:mappend)
   (:local-nicknames
-   (#:shape #:smithy/sdk/shapes))
+   (#:shape #:smithy/sdk/shapes)
+   (#:util #:smithy/sdk/utils))
   (:export #:define-operation
            #:invoke-operation
            #:operation-name
@@ -12,7 +13,8 @@
            #:operation-errors
            #:operation-method
            #:operation-uri
-           #:operation-code))
+           #:operation-code
+           #:operation-host-prefix))
 (in-package #:smithy/sdk/operation)
 
 (defvar *operations* (make-hash-table :test 'eq))
@@ -91,3 +93,8 @@
          (invoke-operation (gethash ',name *operations*)
                            (apply #'make-instance ',input args)))
        ',name)))
+
+(defun operation-host-prefix (operation labels)
+  (let ((host-prefix (slot-value operation 'endpoint-host-prefix)))
+    (when host-prefix
+      (util:apply-uri-pattern host-prefix labels))))

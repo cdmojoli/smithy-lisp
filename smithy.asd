@@ -57,7 +57,7 @@
                "cl-ppcre"
                "local-time"
                "cl-json"
-               "xml-emitter"
+               "plump"
                "cl-base64"
                "assoc-utils")
   :pathname "src"
