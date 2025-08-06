@@ -79,7 +79,8 @@
       ((:file "base")
        (:file "json")
        (:file "xml")
-       (:file "rest-json1")))))
+       (:file "rest-json1")
+       (:file "rest-xml")))))
    (:file "sdk")))
 
 (defsystem "smithy/tests"

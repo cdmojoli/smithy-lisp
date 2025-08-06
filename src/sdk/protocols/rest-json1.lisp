@@ -45,7 +45,6 @@
                       (otherwise "application/json"))))))))))
 
 (defmethod base:find-error-shape ((json rest-json1) operation status headers payload)
-  (symbol-package (operation:operation-name operation))
   (let ((error-shape-name
           (or (gethash "x-amzn-errortype" headers)
               (assoc:aget payload "__type")

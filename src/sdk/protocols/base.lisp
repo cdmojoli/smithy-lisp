@@ -101,6 +101,7 @@
             (shape:make-error-condition
              (apply #'make-instance error-class-name
                     (append (deserialize-output-headers protocol error-class headers)
+                            ;; TODO: AWS's restXml protocol wraps the error response with ErrorResponse.
                             (deserialize-output-payload protocol error-class parsed-payload)))))))))))
 
 (defun operation:invoke-operation (operation input)
