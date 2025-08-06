@@ -74,13 +74,13 @@
      (:file "operation")
      (:file "service")
      (:file "http")
-     (:module "protocols"
+     (:module "protocols-subpackages"
+      :pathname "protocols"
       :components
       ((:file "base")
        (:file "json")
-       (:file "xml")
-       (:file "rest-json1")
-       (:file "rest-xml")))))
+       (:file "xml")))
+     (:file "protocols")))
    (:file "sdk")))
 
 (defsystem "smithy/tests"
