@@ -9,22 +9,20 @@
   (:export #:codegen))
 (in-package #:smithy)
 
-(defun aws-models (&optional services)
-  (let ((models-dir
-          (asdf:system-relative-pathname :smithy #P"assets/aws-models/models/")))
-    (mapcar (lambda (service-and-dir)
-              (destructuring-bind (service &rest model-dir) service-and-dir
-                (let* ((service-dir (merge-pathnames #P"service/" model-dir))
-                       (version-dir (first (uiop:subdirectories service-dir))))
-                  (cons service (car (last (uiop:directory-files version-dir "*.json")))))))
-            (if services
-                (mapcar (lambda (service)
-                          (cons service (uiop:ensure-directory-pathname (merge-pathnames service models-dir))))
-                        services)
-                (mapcar (lambda (model-dir)
-                          (cons (car (last (pathname-directory model-dir)))
-                                model-dir))
-                        (uiop:subdirectories models-dir))))))
+(defun aws-models (models-dir &optional services)
+  (mapcar (lambda (service-and-dir)
+            (destructuring-bind (service &rest model-dir) service-and-dir
+              (let* ((service-dir (merge-pathnames #P"service/" model-dir))
+                     (version-dir (first (uiop:subdirectories service-dir))))
+                (cons service (car (last (uiop:directory-files version-dir "*.json")))))))
+          (if services
+              (mapcar (lambda (service)
+                        (cons service (uiop:ensure-directory-pathname (merge-pathnames service models-dir))))
+                      services)
+              (mapcar (lambda (model-dir)
+                        (cons (car (last (pathname-directory model-dir)))
+                              model-dir))
+                      (uiop:subdirectories models-dir)))))
 
 (defun read-aws-model (json-file)
   (check-type json-file pathname)
@@ -41,7 +39,7 @@
                  (shape:operation 5)
                  (otherwise 1)))))
 
-(defun codegen (output-dir &key services)
+(defun codegen (models-dir output-dir &key services)
   (check-type output-dir pathname)
   (let ((output-dir (uiop:ensure-directory-pathname output-dir))
         (package (make-package '#:smithy-codegen)))
@@ -68,6 +66,6 @@
                                    (prin1 (codegen:codegen-shape (first shape-spec) (second shape-spec)) out)
                                    (fresh-line out))
                                (sort-shape-specs spec))))))
-                 (aws-models services)))
+                 (aws-models models-dir services)))
       (delete-package package)))
   (values))
