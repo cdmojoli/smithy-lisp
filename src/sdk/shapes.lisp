@@ -56,7 +56,7 @@
 
 (defmacro define-type (name smithy-type &key media-type xml-namespace)
   (let ((lisp-type (type:lisp-type smithy-type)))
-    `(progn
+    `(eval-when (:compile-toplevel :load-toplevel :execute)
        (deftype ,name () ',lisp-type)
        (setf (get ',name :smithy-type) ',smithy-type)
        ,@(when media-type
@@ -69,7 +69,7 @@
       (destructuring-bind (member-type &key xml-name)
           (ensure-list member)
         (values member-type xml-name))
-    `(progn
+    `(eval-when (:compile-toplevel :load-toplevel :execute)
        (deftype ,name () 'list)
        (setf (get ',name :smithy-type) '(type:list ,member-type))
        ,@(when xml-name
@@ -92,7 +92,7 @@
         (destructuring-bind (value-type &key xml-name)
             (ensure-list value)
           (values value-type xml-name))
-      `(progn
+      `(eval-when (:compile-toplevel :load-toplevel :execute)
          (deftype ,name () 'list) ;; alist
          (setf (get ',name :smithy-type) '(type:map ,key-type ,value-type))
          ,@(when key-xml-name
@@ -114,7 +114,7 @@
 (defgeneric enum-value (id enum))
 
 (defmacro define-enum (name (&rest mixins) &body members)
-  `(progn
+  `(eval-when (:compile-toplevel :load-toplevel :execute)
      (deftype ,name ()
        ',(if mixins
              `(or ,@mixins
@@ -196,7 +196,7 @@
   t)
 
 (defmacro define-structure (name superclasses direct-slots &rest options)
-  `(progn
+  `(eval-when (:compile-toplevel :load-toplevel :execute)
      (setf (get ',name :smithy-type) 'smithy-structure)
      (defclass ,name (,@superclasses smithy-structure)
        ,direct-slots
@@ -250,7 +250,7 @@
   'input-member-class)
 
 (defmacro define-input (name superclasses direct-slots &rest options)
-  `(progn
+  `(eval-when (:compile-toplevel :load-toplevel :execute)
      (setf (get ',name :smithy-type) 'smithy-input)
      (defclass ,name (,@superclasses smithy-input)
        ,direct-slots
@@ -269,7 +269,7 @@
   'output-member-class)
 
 (defmacro define-output (name superclasses direct-slots &rest options)
-  `(progn
+  `(eval-when (:compile-toplevel :load-toplevel :execute)
      (setf (get ',name :smithy-type) 'smithy-output)
      (defclass ,name (,@superclasses smithy-output)
        ,direct-slots
@@ -289,7 +289,7 @@
   'error-member-class)
 
 (defmacro define-error (name superclasses direct-slots &rest options)
-  `(progn
+  `(eval-when (:compile-toplevel :load-toplevel :execute)
      (setf (get ',name :smithy-type) 'smithy-error)
      (setf (get ',name :error-shape) ',(symbolicate :% name))
      (defclass ,(symbolicate :% name) (,@(mapcar (lambda (class)
@@ -320,7 +320,7 @@
 (defclass smithy-union (smithy-structure) ())
 
 (defmacro define-union (name (&rest mixins) members &rest options)
-  `(progn
+  `(eval-when (:compile-toplevel :load-toplevel :execute)
      (setf (get ',name :smithy-type) 'smithy-union)
      (defclass ,name (,@mixins smithy-union)
        ,members
