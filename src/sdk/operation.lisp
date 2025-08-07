@@ -8,6 +8,7 @@
   (:export #:define-operation
            #:invoke-operation
            #:operation-name
+           #:operation-shape-name
            #:operation-input
            #:operation-output
            #:operation-errors
@@ -22,6 +23,8 @@
 (defclass operation ()
   ((name :initarg :name
          :reader operation-name)
+   (shape-name :initarg :shape-name
+               :reader operation-shape-name)
    (input :initarg :input
           :reader operation-input)
    (output :initarg :output
@@ -62,7 +65,9 @@
 
 (declaim (ftype (function (operation shape:smithy-input)) invoke-operation))
 
-(defmacro define-operation (name &key input output errors method uri code
+(defmacro define-operation (name &key input output errors
+                                   shape-name
+                                   method uri code
                                    checksum-required
                                    request-algorithm-member
                                    request-checksum-required
@@ -74,6 +79,7 @@
        (setf (gethash ',name *operations*)
              (make-instance 'operation
                             :name ',name
+                            :shape-name ,shape-name
                             :input ',input
                             :output ',output
                             :errors ',errors

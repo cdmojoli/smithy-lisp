@@ -165,6 +165,7 @@
 (defmethod codegen-shape (shape-id (shape shape:service))
   (let ((shape-name (util:shape-id->symbol shape-id)))
     `(sdk:define-service ,shape-name
+       :shape-name ,(util:parse-shape-id shape-id)
        :version ,(shape:service-version shape)
        :title ,(trait:title shape)
        :operations ',(mapcar (compose #'spec:shape-id->type #'shape:reference-target)
@@ -182,6 +183,7 @@
         (http (trait:http shape))
         (http-checksum (trait:http-checksum shape)))
     `(sdk:define-operation ,shape-name
+       :shape-name ,(util:parse-shape-id shape-id)
        :input ,(spec:shape-id->type (shape:reference-target (shape:operation-input shape)))
        :output ,(spec:shape-id->type (shape:reference-target (shape:operation-output shape)))
        :errors ,(mapcar (lambda (error)

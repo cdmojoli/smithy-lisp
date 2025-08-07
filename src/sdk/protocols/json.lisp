@@ -73,7 +73,7 @@
      (cons (or (shape:member-json-name slot)
                (shape:member-name slot))
            (serialize-data-as json
-                              (shape:member-smithy-type slot)
+                              (ensure-car (shape:member-smithy-type slot))
                               (slot-value structure (c2mop:slot-definition-name slot))
                               (shape:member-target-type slot))))))
 
@@ -105,9 +105,9 @@
                                                        value
                                                        slot)))))
 
-(defmethod additional-headers ((json json) input)
-  (declare (ignore input))
-  `((:content-type . "application/json")))
+(defmethod additional-headers ((json json) service operation input)
+  (declare (ignore service operation input))
+  '((:content-type . "application/json")))
 
 (defmethod encode-payload ((json json) payload)
   (json:encode payload))

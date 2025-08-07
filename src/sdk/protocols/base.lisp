@@ -47,25 +47,29 @@
 (defmethod c2mop:validate-superclass ((class protocol-metaclass) (super standard-class))
   t)
 
-(defgeneric additional-headers (protocol input)
-  (:method (protocol input)
+(defgeneric additional-headers (protocol service operation input)
+  (:method (protocol service operation input)
     nil))
 
 (defgeneric make-request (protocol service operation input)
   (:method (protocol service operation input)
     ;; http endpoint may contain queries
-    (let ((path-uri (quri:uri (util:apply-uri-pattern (operation:operation-uri operation)
-                                                      (shape:http-label-values input)))))
+    (let ((path-uri (and (operation:operation-uri operation)
+                         (quri:uri (util:apply-uri-pattern (operation:operation-uri operation)
+                                                           (shape:http-label-values input))))))
       (http:make-request
        :service-name (service:service-name service)
        :method (operation:operation-method operation)
        :host-prefix (operation:operation-host-prefix operation
                                                      (shape:http-label-values input))
-       :path-info (quri:uri-path path-uri)
-       :query (append (quri:uri-query-params path-uri)
+       :path-info (if path-uri
+                      (quri:uri-path path-uri)
+                      "/")
+       :query (append (and path-uri
+                           (quri:uri-query-params path-uri))
                       (shape:http-query-values input))
        :headers (append
-                 (additional-headers protocol input)
+                 (additional-headers protocol service operation input)
                  (shape:http-header-values input))
        :payload (encode-payload
                  protocol

@@ -6,6 +6,7 @@
    (#:assoc #:assoc-utils))
   (:export #:define-service
            #:service-name
+           #:service-shape-name
            #:find-service
            #:operation-service
            #:service-protocol
@@ -16,6 +17,8 @@
 (defclass service ()
   ((name :initarg :name
          :reader service-name)
+   (shape-name :initarg :shape-name
+               :reader service-shape-name)
    (version :initarg :version)
    (title :initarg :title)
    (operations :initarg :operations
@@ -55,8 +58,8 @@
         if (find operation-name (service-operations service) :test 'eq)
           do (return service)))
 
-(defmacro define-service (name &rest args &key version title operations errors traits xml-namespace)
-  (declare (ignore version title operations errors traits xml-namespace))
+(defmacro define-service (name &rest args &key shape-name version title operations errors traits xml-namespace)
+  (declare (ignore shape-name version title operations errors traits xml-namespace))
   `(progn
      (setf (gethash ',name *loaded-services*)
            (make-service :name ',name ,@args))
@@ -102,9 +105,9 @@
                       ((string= (first protocol) "aws.protocols#restJson1")
                        :rest-json1)
                       ((string= (first protocol) "aws.protocols#awsJson1_0")
-                       :aws-json1.0)
+                       :aws-json1-0)
                       ((string= (first protocol) "aws.protocols#awsJson1_1")
-                       :aws-json1.1)
+                       :aws-json1-1)
                       ((string= (first protocol) "aws.protocols#restXml")
                        :rest-xml)
                       ((string= (first protocol) "aws.protocols#awsQuery")
