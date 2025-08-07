@@ -29,6 +29,8 @@
            #:smithy-output
            #:smithy-union
 
+           #:xml-name
+           #:xml-namespace
            #:error-code
            #:make-error-condition
            #:interface-slots
@@ -148,7 +150,7 @@
 (defclass smithy-structure () ())
 
 (defun structure-shape-name (structure)
-  (slot-value (class-of structure) 'shape-name))
+  (first (slot-value (class-of structure) 'shape-name)))
 
 (defclass structure-member-class (c2mop:standard-direct-slot-definition)
   ((member-name :initarg :member-name
@@ -334,6 +336,20 @@
                                 (symbolicate (first member) :-specified-p))
                               members)))
        (make-instance ',name (first args) (second args)))))
+
+(defun xml-name (value)
+  (typecase value
+    (smithy-structure
+     (first (slot-value (class-of value) 'xml-name)))
+    (otherwise
+     (get (type-of value) :xml-name))))
+
+(defun xml-namespace (value)
+  (typecase value
+    (smithy-structure
+     (first (slot-value (class-of value) 'xml-namespace)))
+    (otherwise
+     (get (type-of value) :xml-namespace))))
 
 (defun interface-slots (interface-class)
   (let ((superclasses

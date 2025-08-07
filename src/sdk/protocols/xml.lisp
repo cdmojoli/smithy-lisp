@@ -13,8 +13,7 @@
                 #:ensure-list
                 #:ensure-car
                 #:starts-with-subseq
-                #:alist-hash-table
-                #:compose)
+                #:alist-hash-table)
   (:local-nicknames
    (#:shape #:smithy/sdk/shapes)
    (#:type #:smithy/sdk/smithy-types))
@@ -136,30 +135,33 @@
 
 (define-serialize-rule ((xml xml) shape:smithy-structure) (value)
   (check-type value shape:smithy-structure)
-  (let* ((xml-tag-name (or (shape:member-xml-name value)
-                           (shape:member-name value)))
+  (let* ((xml-tag-name (or (shape:xml-name value)
+                           (shape:structure-shape-name value)))
          (slots (shape:structure-slots (class-of value)))
          (attribute-slots (remove-if-not #'shape:member-xml-attribute-p slots))
          (body-slots (if attribute-slots
                          (remove-if #'shape:member-xml-attribute-p slots)
-                         slots)))
-    (destructuring-bind (&key uri prefix) (shape:member-xml-namespace value)
-      (make-xml-tag xml-tag-name
-                    (mappend (lambda (slot)
-                               (serialize-xml-member-slot xml value slot))
-                             body-slots)
-                    :attributes
-                    (mapcar (lambda (slot)
-                              (let ((smithy-type (shape:member-smithy-type slot)))
-                                (cons (or (shape:member-xml-name slot)
-                                          (shape:member-name slot))
-                                      (serialize-data-as xml
-                                                         (ensure-car smithy-type)
-                                                         (slot-value value (c2mop:slot-definition-name slot))
-                                                         (shape:member-target-type slot)))))
-                            attribute-slots)
-                    :namespace uri
-                    :prefix prefix))))
+                         slots))
+         (body (mappend (lambda (slot)
+                          (serialize-xml-member-slot xml value slot))
+                        body-slots)))
+
+    (when body
+      (destructuring-bind (&key uri prefix) (shape:xml-namespace value)
+        (make-xml-tag xml-tag-name
+                      body
+                      :attributes
+                      (mapcar (lambda (slot)
+                                (let ((smithy-type (shape:member-smithy-type slot)))
+                                  (cons (or (shape:member-xml-name slot)
+                                            (shape:member-name slot))
+                                        (serialize-data-as xml
+                                                           (ensure-car smithy-type)
+                                                           (slot-value value (c2mop:slot-definition-name slot))
+                                                           (shape:member-target-type slot)))))
+                              attribute-slots)
+                      :namespace uri
+                      :prefix prefix)))))
 
 (defmethod encode-payload ((xml xml) payload)
   (labels ((to-xml (parent elem)
@@ -183,13 +185,15 @@
                   node))
                (string
                 (plump:make-text-node parent elem)))))
-    (let ((root (plump:make-root)))
-      (to-xml root payload)
-      (plump:serialize root))))
+    (when payload
+      (let ((root (plump:make-root)))
+        (to-xml root payload)
+        (with-output-to-string (*standard-output*)
+          (plump:serialize root))))))
 
 (defmethod decode-payload ((xml xml) payload)
   (let* ((root (plump:parse payload))
-         (children (plump:children root)))
+         (children (plump:child-elements root)))
     (unless (= 0 (length children))
       (labels ((to-xml-tag (elem)
                  (etypecase elem
@@ -219,11 +223,9 @@
 
 (defmethod serialize-input ((xml xml) service input)
   (declare (ignore service))
-  (encode-payload
-   xml
-   (serialize-data-as xml
-                      'shape:smithy-structure
-                      input)))
+  (serialize-data-as xml
+                     'shape:smithy-structure
+                     input))
 
 (define-serialize-rule ((xml xml) shape:smithy-union) (value)
   (let ((xml-tag-name (or (shape:member-xml-name value)
@@ -245,25 +247,22 @@
              (let ((xml-tag-name (or (shape:member-xml-name slot)
                                      (shape:member-name slot))))
                (flet ((slot-xml-tag-p (node)
-                        (equal (plump:tag-name node) xml-tag-name)))
+                        (equal (xml-tag-name node) xml-tag-name)))
                  (list (first (c2mop:slot-definition-initargs slot))
                        (case (ensure-car (shape:member-smithy-type slot))
                          (type:list
                           (let* ((element-type (second (shape:member-smithy-type slot)))
+                                 (member-xml-name
+                                   (or (get (shape:member-target-type slot) :member-xml-name)
+                                       "member"))
                                  (values
                                    (if (shape:member-xml-flattened-p slot)
-                                       (remove-if-not (compose #'slot-xml-tag-p
-                                                               (complement #'plump:text-node-p))
-                                                      values)
-                                       (let ((value (find-if (compose #'slot-xml-tag-p
-                                                                      (complement #'plump:text-node-p))
-                                                             values)))
+                                       (remove-if-not #'slot-xml-tag-p values)
+                                       (let ((value (find-if #'slot-xml-tag-p values)))
                                          (remove-if-not (lambda (node)
-                                                          (and (not (plump:text-node-p node))
-                                                               (equal (plump:tag-name node)
-                                                                      (or (get element-type :member-xml-name)
-                                                                          "member"))))
-                                                        (plump:children value))))))
+                                                          (equal (xml-tag-name node)
+                                                                 member-xml-name))
+                                                        (xml-tag-body value))))))
                             (cond
                               ((eq element-type 'type:enum)
                                (map 'list (lambda (value)
@@ -278,46 +277,39 @@
                               (t
                                (map nil (lambda (value)
                                           (string-trim '(#\Space #\Newline #\Return #\Tab)
-                                                       (plump:text value)))
-                                    (remove-if-not #'plump:text-node-p values))))))
+                                                       (xml-tag-body value)))
+                                    values)))))
                          (type:map
                           (destructuring-bind (smithy-map key-type element-type)
                               (shape:member-smithy-type slot)
                             (declare (ignore smithy-map))
                             (let* ((values
                                      (if (shape:member-xml-flattened-p slot)
-                                         (remove-if-not (compose #'slot-xml-tag-p
-                                                                 (complement #'plump:text-node-p))
-                                                        values)
-                                         (let ((value (find-if (compose #'slot-xml-tag-p
-                                                                        (complement #'plump:text-node-p))
-                                                               values)))
+                                         (remove-if-not #'slot-xml-tag-p values)
+                                         (let ((value (find-if #'slot-xml-tag-p values)))
                                            (remove-if-not (lambda (node)
-                                                            (and (not (plump:text-node-p node))
-                                                                 (equal (plump:tag-name node) "entry")))
-                                                          (plump:children value))))))
+                                                            (equal (xml-tag-name node) "entry"))
+                                                          (xml-tag-body value))))))
                               (flet ((key (value)
-                                       (plump:render-text
+                                       (xml-tag-body
                                         (find-if (lambda (node)
-                                                   (and (not (plump:text-node-p node))
-                                                        (equal (plump:tag-name node)
-                                                               (or (get key-type :key-xml-name)
-                                                                   "key"))))
-                                                 (plump:children value))))
+                                                   (equal (xml-tag-name node)
+                                                          (or (get key-type :key-xml-name)
+                                                              "key")))
+                                                 (xml-tag-body value))))
                                      (value-node (value)
                                        (find-if (lambda (node)
-                                                  (and (not (plump:text-node-p node))
-                                                       (equal (plump:tag-name node)
-                                                              (or (get element-type :value-xml-name)
-                                                                  "value"))))
-                                                (plump:children value))))
+                                                  (equal (xml-tag-name node)
+                                                         (or (get element-type :value-xml-name)
+                                                             "value")))
+                                                (xml-tag-body value))))
                                 (cond
                                   ((eq element-type 'type:enum)
                                    (map 'list (lambda (value)
                                                 (cons
                                                  (key value)
                                                  (shape:enum element-type
-                                                             (plump:render-text
+                                                             (xml-tag-body
                                                               (value-node value)))))
                                         values))
                                   ((subtypep element-type '(or shape:smithy-structure shape:smithy-union))
@@ -332,33 +324,33 @@
                                    (map 'list (lambda (value)
                                                 (cons
                                                  (key value)
-                                                 (plump:render-text (value-node value))))
+                                                 (xml-tag-body (value-node value))))
                                         values)))))))
                          ((shape:smithy-structure shape:smithy-union)
-                          (let ((values (remove-if #'plump:text-node-p values)))
+                          (let ((values (remove-if-not #'slot-xml-tag-p values)))
                             (assert (= 1 (length values)))
                             (let ((target-class (find-class (shape:member-target-type slot))))
                               (make-object target-class
                                            (shape:structure-slots target-class)
-                                           (aref values 0)))))
+                                           (first values)))))
                          (otherwise
                           (string-trim '(#\Space #\Newline #\Return #\Tab)
                                        (with-output-to-string (s)
                                          (map nil (lambda (value)
-                                                    (write-string (plump:text value) s))
-                                              (remove-if-not #'plump:text-node-p values))))))))))
-           (make-object (output-class slots payload)
+                                                    (format s "~{~A~}" (xml-tag-body value)))
+                                              (remove-if-not #'slot-xml-tag-p values))))))))))
+           (make-object-initargs (slots payload)
              (cond
-               ((null slots))
+               ((null slots) nil)
                ((consp slots)
-                (apply #'make-instance output-class
-                       (mappend (lambda (slot)
-                                  (make-object-initarg-with-slot slot
-                                                                 (plump:children payload)))
-                                slots)))
+                (mappend (lambda (slot)
+                           (make-object-initarg-with-slot slot
+                                                          (xml-tag-body payload)))
+                         slots))
                (t
-                (apply #'make-instance output-class
-                       (make-object-initarg-with-slot slots payload))))))
-    (make-object output-class
-                 (shape:http-payload-slots output-class)
-                 payload)))
+                (make-object-initarg-with-slot slots payload))))
+           (make-object (output-class slots payload)
+             (apply #'make-instance output-class
+                    (make-object-initargs slots payload))))
+    (make-object-initargs (shape:http-payload-slots output-class)
+                          payload)))

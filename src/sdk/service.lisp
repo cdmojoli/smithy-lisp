@@ -5,13 +5,17 @@
   (:local-nicknames
    (#:assoc #:assoc-utils))
   (:export #:define-service
+           #:service-name
            #:find-service
            #:operation-service
-           #:service-protocol))
+           #:service-protocol
+           #:aws-service
+           #:aws-service-arn-namespace))
 (in-package #:smithy/sdk/service)
 
 (defclass service ()
-  ((name :initarg :name)
+  ((name :initarg :name
+         :reader service-name)
    (version :initarg :version)
    (title :initarg :title)
    (operations :initarg :operations
@@ -61,7 +65,9 @@
 (define-custom-service-trait "aws.api#service" aws-service)
 
 (defclass aws-service (service)
-  ((sdk-id :initarg :sdk-id)
+  ((arn-namespace :initarg :arn-namespace
+                  :reader aws-service-arn-namespace)
+   (sdk-id :initarg :sdk-id)
    (endpoint-prefix :initarg :endpoint-prefix
                     :accessor aws-service-endpoint-prefix)
    (auth :initarg :auth)))
@@ -76,9 +82,11 @@
                                (starts-with-subseq "aws.protocols#" (car trait)))
                              traits)))
       (assoc:with-keys ((sdk-id "sdkId")
+                        (arn-namespace "arnNamespace")
                         (endpoint-prefix "endpointPrefix"))
           service
         (apply #'call-next-method class
+               :arn-namespace arn-namespace
                :sdk-id sdk-id
                :endpoint-prefix endpoint-prefix
                :auth (and auth

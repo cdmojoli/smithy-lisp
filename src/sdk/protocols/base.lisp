@@ -15,6 +15,7 @@
            #:protocol-metaclass
            #:find-protocol
            #:send-request
+           #:make-request
            #:parse-response
            #:serialize-input
            #:serialize-data-as
@@ -52,15 +53,17 @@
 
 (defgeneric make-request (protocol service operation input)
   (:method (protocol service operation input)
-    (let ((protocol (make-instance protocol)))
+    ;; http endpoint may contain queries
+    (let ((path-uri (quri:uri (util:apply-uri-pattern (operation:operation-uri operation)
+                                                      (shape:http-label-values input)))))
       (http:make-request
-       :service-name service
+       :service-name (service:service-name service)
        :method (operation:operation-method operation)
        :host-prefix (operation:operation-host-prefix operation
                                                      (shape:http-label-values input))
-       :path-info (util:apply-uri-pattern (operation:operation-uri operation)
-                                          (shape:http-label-values input))
-       :query (shape:http-query-values input)
+       :path-info (quri:uri-path path-uri)
+       :query (append (quri:uri-query-params path-uri)
+                      (shape:http-query-values input))
        :headers (append
                  (additional-headers protocol input)
                  (shape:http-header-values input))
@@ -107,17 +110,18 @@
 
 (defun operation:invoke-operation (operation input)
   (let* ((service (service:operation-service (operation:operation-name operation)))
-         (protocol (find-protocol (service:service-protocol service))))
-    (unless protocol
+         (protocol-class (find-protocol (service:service-protocol service))))
+    (unless protocol-class
       (error "Unknown protocol: ~A" (service:service-protocol service)))
-    (parse-response protocol
-                    operation
-                    (send-request
-                     protocol
-                     (make-request protocol
-                                   service
-                                   operation
-                                   input)))))
+    (let ((protocol (make-instance (class-name protocol-class))))
+      (parse-response protocol
+                      operation
+                      (send-request
+                       protocol
+                       (make-request protocol
+                                     service
+                                     operation
+                                     input))))))
 
 (defmacro define-serialize-rule ((protocol-class smithy-types) (data &optional target-type) &body body)
   (with-gensyms (protocol ignore)
@@ -133,7 +137,7 @@
     (check-type headers hash-table)
     (let ((header-slots (shape:http-header-slots output-class)))
       (cond
-        ((null header-slots))
+        ((null header-slots) nil)
         ((consp header-slots)
          (mappend (lambda (slot)
                     (list (first (c2mop:slot-definition-initargs slot))
