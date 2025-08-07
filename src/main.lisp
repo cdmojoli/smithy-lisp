@@ -39,7 +39,7 @@
                  (shape:operation 5)
                  (otherwise 1)))))
 
-(defun codegen (models-dir output-dir &key services)
+(defun codegen (models-dir output-dir &key services prefix)
   (check-type output-dir pathname)
   (let ((output-dir (uiop:ensure-directory-pathname output-dir))
         (package (make-package '#:smithy-codegen)))
@@ -56,7 +56,7 @@
                             (*print-case* :downcase)
                             (*package* package))
                        (uiop:with-output-file (out output-file :if-exists :supersede :if-does-not-exist :create)
-                         (let ((package-name (make-symbol (string-upcase (format nil "aws/~A" service)))))
+                         (let ((package-name (make-symbol (string-upcase (format nil "~@[~A~]~A" prefix service)))))
                            (prin1 `(uiop:define-package ,package-name (:use #:smithy/sdk)) out)
                            (fresh-line out)
                            (prin1 `(in-package ,package-name) out)
