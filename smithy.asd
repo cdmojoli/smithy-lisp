@@ -6,6 +6,7 @@
                "split-sequence"
                "kebab"
                "cl-json"
+               "babel"
                "assoc-utils")
   :pathname "src"
   :serial t

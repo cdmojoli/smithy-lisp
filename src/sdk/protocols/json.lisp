@@ -113,7 +113,11 @@
   (json:encode payload))
 
 (defmethod decode-payload ((json json) payload)
-  (json:parse payload))
+  (json:parse
+   (etypecase payload
+     ((vector (unsigned-byte 8))
+      (babel:octets-to-string payload))
+     (string payload))))
 
 (defmethod deserialize-output-payload ((json json) output-class payload)
   (let ((not-found '#:not-found))
@@ -127,22 +131,22 @@
                                        value)))
                        (otherwise
                         value))))
-             (make-object (output-class slots payload)
+             (make-object-initargs (slots payload)
                (cond
-                 ((null slots))
+                 ((null slots) nil)
                  ((consp slots)
-                  (apply #'make-instance output-class
-                         (mappend (lambda (slot)
-                                    (let ((value (assoc:aget payload
-                                                             (or (shape:member-json-name slot)
-                                                                 (shape:member-name slot))
-                                                             not-found)))
-                                      (unless (eq not-found value)
-                                        (make-object-initarg-with-slot slot value))))
-                                  slots)))
+                  (mappend (lambda (slot)
+                             (let ((value (assoc:aget payload
+                                                      (or (shape:member-json-name slot)
+                                                          (shape:member-name slot))
+                                                      not-found)))
+                               (unless (eq not-found value)
+                                 (make-object-initarg-with-slot slot value))))
+                           slots))
                  (t
-                  (apply #'make-instance output-class
-                         (make-object-initarg-with-slot slots payload))))))
-      (make-object output-class
-                   (shape:http-payload-slots output-class)
-                   payload))))
+                  (make-object-initarg-with-slot slots payload))))
+             (make-object (output-class slots payload)
+               (apply #'make-instance output-class
+                      (make-object-initargs slots payload))))
+      (make-object-initargs (shape:http-payload-slots output-class)
+                            payload))))
