@@ -404,7 +404,10 @@ The map's values must be strings or lists of strings."
                   (when (slot-boundp interface (c2mop:slot-definition-name slot))
                     (let* ((value (slot-value interface (c2mop:slot-definition-name slot)))
                            (value (if (eq (member-smithy-type slot) 'type:enum)
-                                      (enum-value (member-target-type slot) value)
+                                      (typecase value
+                                        (string value)
+                                        (otherwise
+                                         (enum-value (member-target-type slot) value)))
                                       value))
                            (value (util:to-string value (member-smithy-type slot))))
                       (when value
