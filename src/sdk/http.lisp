@@ -8,6 +8,7 @@
            #:request-query
            #:request-headers
            #:request-payload
+           #:request-streaming-p
            #:response
            #:response-status
            #:response-headers
@@ -23,7 +24,8 @@
   path-info
   query
   headers
-  payload)
+  payload
+  streaming-p)
 
 (defstruct response
   status

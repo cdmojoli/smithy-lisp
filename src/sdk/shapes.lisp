@@ -40,6 +40,7 @@
            #:http-header-slots
            #:http-header-values
            #:http-payload-slots
+           #:interface-streaming-p
            #:structure-shape-name
            #:shape-xml-namespace
            #:member-name
@@ -56,13 +57,15 @@
            #:member-http-prefix-headers))
 (in-package #:smithy/sdk/shapes)
 
-(defmacro define-type (name smithy-type &key media-type xml-namespace)
+(defmacro define-type (name smithy-type &key streaming media-type xml-namespace)
   (let ((lisp-type (type:lisp-type smithy-type)))
     `(eval-when (:compile-toplevel :load-toplevel :execute)
        (deftype ,name () ',lisp-type)
        (setf (get ',name :smithy-type) ',smithy-type)
        ,@(when media-type
            `((setf (get ',name :media-type) ,media-type)))
+       ,@(when streaming
+           `((setf (get ',name :streaming) t)))
        ,@(when xml-namespace
            `((setf (get ',name :xml-namespace) ,xml-namespace))))))
 
@@ -454,6 +457,15 @@ The map's values must be strings or lists of strings."
                                    (otherwise
                                     value)))))))))))
              http-header-slots)))
+
+(defun interface-streaming-p (interface)
+  (let* ((metaclass (etypecase interface
+                      (smithy-input (class-of interface))
+                      (smithy-output-metaclass interface)))
+         (payload-slot (find-if #'member-http-payload
+                                (c2mop:class-direct-slots metaclass))))
+    (and payload-slot
+         (get (member-target-type payload-slot) :streaming))))
 
 (defun http-payload-slots (interface)
   (let ((metaclass (etypecase interface

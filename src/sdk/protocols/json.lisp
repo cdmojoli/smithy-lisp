@@ -18,7 +18,8 @@
    (#:shape #:smithy/sdk/shapes)
    (#:type #:smithy/sdk/smithy-types)
    (#:assoc #:assoc-utils))
-  (:export #:json))
+  (:export #:json
+           #:parse-payload-as-json))
 (in-package #:smithy/sdk/protocols/json)
 
 (defclass json (protocol) ())
@@ -112,12 +113,18 @@
 (defmethod encode-payload ((json json) payload)
   (json:encode payload))
 
-(defmethod decode-payload ((json json) payload)
+(defmethod parse-payload-as-json (payload)
   (json:parse
    (etypecase payload
      ((vector (unsigned-byte 8))
       (babel:octets-to-string payload))
      (string payload))))
+
+(defmethod decode-payload ((json json) content-type payload)
+  (cond
+    ((equal content-type "application/json")
+     (parse-payload-as-json payload))
+    (t payload)))
 
 (defmethod deserialize-output-payload ((json json) output-class payload)
   (let ((not-found '#:not-found))

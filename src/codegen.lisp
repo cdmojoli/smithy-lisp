@@ -26,6 +26,8 @@
 (defmethod codegen-shape (shape-id (shape shape:primitive-type))
   `(sdk:define-type ,(util:shape-id->symbol shape-id)
        ,(class-name (class-of shape))
+     ,@(and (trait:streaming shape)
+            '(:streaming t))
      ,@(and (trait:media-type shape)
             `(:media-type ,(trait:media-type shape)))
      ,@(convert-xml-namespace-trait (trait:xml-namespace shape))))

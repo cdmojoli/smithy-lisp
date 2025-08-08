@@ -181,7 +181,7 @@
                   (map nil
                        (lambda (elem)
                          (to-xml node elem))
-                       (ensure-list (xml-tag-body payload)))
+                       (ensure-list (xml-tag-body elem)))
                   node))
                (string
                 (plump:make-text-node parent elem)))))
@@ -191,35 +191,39 @@
         (with-output-to-string (*standard-output*)
           (plump:serialize root))))))
 
-(defmethod decode-payload ((xml xml) payload)
-  (let* ((root (plump:parse payload))
-         (children (plump:child-elements root)))
-    (unless (= 0 (length children))
-      (labels ((to-xml-tag (elem)
-                 (etypecase elem
-                   (plump:nesting-node
-                    (let ((attrs (plump:attributes elem))
-                          namespace
-                          prefix)
-                      (make-xml-tag
-                       (plump:tag-name elem)
-                       (map 'list #'to-xml-tag
-                            (plump:children elem))
-                       :attributes
-                       (loop for attr-name being the hash-keys of attrs
-                               using (hash-value value)
-                             if (string-equal attr-name "xmlns")
-                               do (setf namespace value)
-                             else if (starts-with-subseq "xmlns:" attr-name)
-                                    do (setf namespace value
-                                             prefix (subseq attr-name 6))
-                             else
-                               collect (cons attr-name value))
-                       :namespace namespace
-                       :prefix prefix)))
-                   (plump:text-node
-                    (plump:text elem)))))
-        (to-xml-tag (aref children 0))))))
+(defmethod decode-payload ((xml xml) content-type payload)
+  (cond
+    ((streamp payload) payload)
+    ((equal content-type "application/xml")
+     (let* ((root (plump:parse payload))
+            (children (plump:child-elements root)))
+       (unless (= 0 (length children))
+         (labels ((to-xml-tag (elem)
+                    (etypecase elem
+                      (plump:nesting-node
+                       (let ((attrs (plump:attributes elem))
+                             namespace
+                             prefix)
+                         (make-xml-tag
+                          (plump:tag-name elem)
+                          (map 'list #'to-xml-tag
+                               (plump:children elem))
+                          :attributes
+                          (loop for attr-name being the hash-keys of attrs
+                                using (hash-value value)
+                                if (string-equal attr-name "xmlns")
+                                do (setf namespace value)
+                                else if (starts-with-subseq "xmlns:" attr-name)
+                                do (setf namespace value
+                                         prefix (subseq attr-name 6))
+                                else
+                                collect (cons attr-name value))
+                          :namespace namespace
+                          :prefix prefix)))
+                      (plump:text-node
+                       (plump:text elem)))))
+           (to-xml-tag (aref children 0))))))
+    (t payload)))
 
 (defmethod serialize-input ((xml xml) service input)
   (declare (ignore service))
@@ -334,11 +338,16 @@
                                            (shape:structure-slots target-class)
                                            (first values)))))
                          (otherwise
-                          (string-trim '(#\Space #\Newline #\Return #\Tab)
-                                       (with-output-to-string (s)
-                                         (map nil (lambda (value)
-                                                    (format s "~{~A~}" (xml-tag-body value)))
-                                              (remove-if-not #'slot-xml-tag-p values))))))))))
+                          (typecase values
+                            (cons
+                             (mappend (lambda (val)
+                                        (etypecase val
+                                          (xml-tag
+                                           (when (slot-xml-tag-p val)
+                                             (list (format nil "~{~A~}" (xml-tag-body val)))))
+                                          (string (list val))))
+                                      values))
+                            (otherwise values))))))))
            (make-object-initargs (slots payload)
              (cond
                ((null slots) nil)

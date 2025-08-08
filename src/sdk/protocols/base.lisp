@@ -77,7 +77,7 @@
                   protocol
                   service input))))))
 
-(defgeneric decode-payload (protocol payload))
+(defgeneric decode-payload (protocol content-type payload))
 
 (defgeneric encode-payload (protocol payload))
 
@@ -94,7 +94,7 @@
     (let* ((status (http:response-status response))
            (headers (http:response-headers response))
            (payload (http:response-payload response))
-           (parsed-payload (decode-payload protocol payload)))
+           (parsed-payload (decode-payload protocol (gethash "content-type" headers) payload)))
       (cond
         ((<= 200 status 299)
          (let* ((output-class-name (operation:operation-output operation))
