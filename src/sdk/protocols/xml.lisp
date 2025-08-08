@@ -250,104 +250,110 @@
   (labels ((make-object-initarg-with-slot (slot values)
              (let ((xml-tag-name (or (shape:member-xml-name slot)
                                      (shape:member-name slot))))
-               (flet ((slot-xml-tag-p (node)
-                        (equal (xml-tag-name node) xml-tag-name)))
-                 (list (first (c2mop:slot-definition-initargs slot))
-                       (case (ensure-car (shape:member-smithy-type slot))
-                         (type:list
-                          (let* ((element-type (second (shape:member-smithy-type slot)))
-                                 (member-xml-name
-                                   (or (get (shape:member-target-type slot) :member-xml-name)
-                                       "member"))
-                                 (values
+               (let ((values (remove-if-not
+                              (lambda (node)
+                                (equal (xml-tag-name node) xml-tag-name))
+                              values)))
+                 (when values
+                   (list
+                    (cons
+                     (shape:member-name slot)
+                     (case (ensure-car (shape:member-smithy-type slot))
+                       (type:list
+                        (let* ((element-type (second (shape:member-smithy-type slot)))
+                               (member-xml-name
+                                 (or (get (shape:member-target-type slot) :member-xml-name)
+                                     "member"))
+                               (values
+                                 (if (shape:member-xml-flattened-p slot)
+                                     values
+                                     (let ((value (first values)))
+                                       (remove-if-not (lambda (node)
+                                                        (equal (xml-tag-name node)
+                                                               member-xml-name))
+                                                      (xml-tag-body value))))))
+                          (cond
+                            ((eq element-type 'type:enum)
+                             (map 'list (lambda (value)
+                                          (shape:enum element-type value))
+                                  values))
+                            ((subtypep element-type '(or shape:smithy-structure shape:smithy-union))
+                             (map 'list (lambda (value)
+                                          (make-object-initargs
+                                           (shape:structure-slots (find-class element-type))
+                                           value))
+                                  values))
+                            (t
+                             (map nil (lambda (value)
+                                        (string-trim '(#\Space #\Newline #\Return #\Tab)
+                                                     (xml-tag-body value)))
+                                  values)))))
+                       (type:map
+                        (destructuring-bind (smithy-map key-type element-type)
+                            (shape:member-smithy-type slot)
+                          (declare (ignore smithy-map))
+                          (let* ((values
                                    (if (shape:member-xml-flattened-p slot)
-                                       (remove-if-not #'slot-xml-tag-p values)
-                                       (let ((value (find-if #'slot-xml-tag-p values)))
+                                       values
+                                       (let ((value (first values)))
                                          (remove-if-not (lambda (node)
-                                                          (equal (xml-tag-name node)
-                                                                 member-xml-name))
+                                                          (equal (xml-tag-name node) "entry"))
                                                         (xml-tag-body value))))))
-                            (cond
-                              ((eq element-type 'type:enum)
-                               (map 'list (lambda (value)
-                                            (shape:enum element-type value))
-                                    values))
-                              ((subtypep element-type '(or shape:smithy-structure shape:smithy-union))
-                               (map 'list (lambda (value)
-                                            (make-object element-type
-                                                         (shape:structure-slots (find-class element-type))
-                                                         value))
-                                    values))
-                              (t
-                               (map nil (lambda (value)
-                                          (string-trim '(#\Space #\Newline #\Return #\Tab)
-                                                       (xml-tag-body value)))
-                                    values)))))
-                         (type:map
-                          (destructuring-bind (smithy-map key-type element-type)
-                              (shape:member-smithy-type slot)
-                            (declare (ignore smithy-map))
-                            (let* ((values
-                                     (if (shape:member-xml-flattened-p slot)
-                                         (remove-if-not #'slot-xml-tag-p values)
-                                         (let ((value (find-if #'slot-xml-tag-p values)))
-                                           (remove-if-not (lambda (node)
-                                                            (equal (xml-tag-name node) "entry"))
-                                                          (xml-tag-body value))))))
-                              (flet ((key (value)
-                                       (xml-tag-body
-                                        (find-if (lambda (node)
-                                                   (equal (xml-tag-name node)
-                                                          (or (get key-type :key-xml-name)
-                                                              "key")))
-                                                 (xml-tag-body value))))
-                                     (value-node (value)
-                                       (find-if (lambda (node)
-                                                  (equal (xml-tag-name node)
-                                                         (or (get element-type :value-xml-name)
-                                                             "value")))
-                                                (xml-tag-body value))))
-                                (cond
-                                  ((eq element-type 'type:enum)
-                                   (map 'list (lambda (value)
-                                                (cons
-                                                 (key value)
-                                                 (shape:enum element-type
-                                                             (xml-tag-body
-                                                              (value-node value)))))
-                                        values))
-                                  ((subtypep element-type '(or shape:smithy-structure shape:smithy-union))
-                                   (map 'list (lambda (value)
-                                                (cons
-                                                 (key value)
-                                                 (make-object element-type
-                                                              (shape:structure-slots (find-class element-type))
-                                                              (value-node value))))
-                                        values))
-                                  (t
-                                   (map 'list (lambda (value)
-                                                (cons
-                                                 (key value)
-                                                 (xml-tag-body (value-node value))))
-                                        values)))))))
-                         ((shape:smithy-structure shape:smithy-union)
-                          (let ((values (remove-if-not #'slot-xml-tag-p values)))
-                            (assert (= 1 (length values)))
-                            (let ((target-class (find-class (shape:member-target-type slot))))
-                              (make-object target-class
-                                           (shape:structure-slots target-class)
-                                           (first values)))))
-                         (otherwise
-                          (typecase values
-                            (cons
-                             (mappend (lambda (val)
-                                        (etypecase val
-                                          (xml-tag
-                                           (when (slot-xml-tag-p val)
-                                             (list (format nil "~{~A~}" (xml-tag-body val)))))
-                                          (string (list val))))
-                                      values))
-                            (otherwise values))))))))
+                            (when values
+                              (list
+                               (cons
+                                (shape:member-name slot)
+                                (flet ((key (value)
+                                         (xml-tag-body
+                                          (find-if (lambda (node)
+                                                     (equal (xml-tag-name node)
+                                                            (or (get key-type :key-xml-name)
+                                                                "key")))
+                                                   (xml-tag-body value))))
+                                       (value-node (value)
+                                         (find-if (lambda (node)
+                                                    (equal (xml-tag-name node)
+                                                           (or (get element-type :value-xml-name)
+                                                               "value")))
+                                                  (xml-tag-body value))))
+                                  (cond
+                                    ((eq element-type 'type:enum)
+                                     (map 'list (lambda (value)
+                                                  (cons
+                                                   (key value)
+                                                   (shape:enum element-type
+                                                               (xml-tag-body
+                                                                (value-node value)))))
+                                          values))
+                                    ((subtypep element-type '(or shape:smithy-structure shape:smithy-union))
+                                     (map 'list (lambda (value)
+                                                  (cons
+                                                   (key value)
+                                                   (make-object-initargs
+                                                    (shape:structure-slots (find-class element-type))
+                                                    (value-node value))))
+                                          values))
+                                    (t
+                                     (map 'list (lambda (value)
+                                                  (cons
+                                                   (key value)
+                                                   (xml-tag-body (value-node value))))
+                                          values))))))))))
+                       ((shape:smithy-structure shape:smithy-union)
+                        (let ((target-class (find-class (shape:member-target-type slot))))
+                          (make-object-initargs (shape:structure-slots target-class)
+                                                (first values))))
+                       (otherwise
+                        (typecase values
+                          (cons
+                           (format nil "~{~A~}"
+                                   (mappend (lambda (val)
+                                              (etypecase val
+                                                (xml-tag
+                                                 (list (format nil "~{~A~}" (xml-tag-body val))))
+                                                (string (list val))))
+                                            values)))
+                          (otherwise values))))))))))
            (make-object-initargs (slots payload)
              (cond
                ((null slots) nil)
@@ -357,9 +363,6 @@
                                                           (xml-tag-body payload)))
                          slots))
                (t
-                (make-object-initarg-with-slot slots payload))))
-           (make-object (output-class slots payload)
-             (apply #'make-instance output-class
-                    (make-object-initargs slots payload))))
+                (make-object-initarg-with-slot slots payload)))))
     (make-object-initargs (shape:http-payload-slots output-class)
                           payload)))

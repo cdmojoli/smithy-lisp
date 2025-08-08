@@ -99,18 +99,16 @@
         ((<= 200 status 299)
          (let* ((output-class-name (operation:operation-output operation))
                 (output-class (find-class output-class-name)))
-           (apply #'make-instance output-class-name
-                  (append (deserialize-output-headers protocol output-class headers)
-                          (deserialize-output-payload protocol output-class parsed-payload)))))
+           (append (deserialize-output-headers protocol output-class headers)
+                   (deserialize-output-payload protocol output-class parsed-payload))))
         (t
          (let* ((error-class-name (find-error-shape protocol operation status headers parsed-payload))
                 (error-class (find-class error-class-name)))
            (error
             (shape:make-error-condition
-             (apply #'make-instance error-class-name
-                    (append (deserialize-output-headers protocol error-class headers)
-                            ;; TODO: AWS's restXml protocol wraps the error response with ErrorResponse.
-                            (deserialize-output-payload protocol error-class parsed-payload)))))))))))
+             (append (deserialize-output-headers protocol error-class headers)
+                     ;; TODO: AWS's restXml protocol wraps the error response with ErrorResponse.
+                     (deserialize-output-payload protocol error-class parsed-payload))))))))))
 
 (defun operation:invoke-operation (operation input)
   (let* ((service (service:operation-service (operation:operation-name operation)))
@@ -143,9 +141,10 @@
       (cond
         ((null header-slots) nil)
         ((consp header-slots)
-         (mappend (lambda (slot)
-                    (list (first (c2mop:slot-definition-initargs slot))
-                          (gethash (string-downcase (shape:member-http-header slot)) headers)))
+         (mapcar (lambda (slot)
+                   (cons
+                    (shape:member-name slot)
+                    (gethash (string-downcase (shape:member-http-header slot)) headers)))
                   header-slots))
         (t
          ;; Make an alist as a map
@@ -153,11 +152,12 @@
                 (header-prefix
                   (string-downcase
                    (shape:member-http-prefix-headers header-prefix-slot))))
-           (list (first (c2mop:slot-definition-initargs header-prefix-slot))
-                 (loop for header-name being the hash-keys of headers
-                       when (starts-with-subseq header-prefix header-name)
-                         collect (cons
-                                  (subseq header-name (length header-prefix))
-                                  (gethash header-name headers))))))))))
+           `((,(shape:member-name header-prefix-slot)
+              .
+              ,(loop for header-name being the hash-keys of headers
+                     when (starts-with-subseq header-prefix header-name)
+                       collect (cons
+                                (subseq header-name (length header-prefix))
+                                (gethash header-name headers)))))))))))
 
 (defgeneric deserialize-output-payload (protocol output-class parsed-payload))

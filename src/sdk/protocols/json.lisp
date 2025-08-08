@@ -129,15 +129,15 @@
 (defmethod deserialize-output-payload ((json json) output-class payload)
   (let ((not-found '#:not-found))
     (labels ((make-object-initarg-with-slot (slot value)
-               (list (first (c2mop:slot-definition-initargs slot))
-                     (case (ensure-car (shape:member-smithy-type slot))
-                       ((shape:smithy-structure shape:smithy-union)
-                        (let ((target-class (find-class (shape:member-target-type slot))))
-                          (make-object target-class
-                                       (shape:structure-slots target-class)
-                                       value)))
-                       (otherwise
-                        value))))
+               `((,(shape:member-name slot)
+                   .
+                   ,(case (ensure-car (shape:member-smithy-type slot))
+                      ((shape:smithy-structure shape:smithy-union)
+                       (let ((target-class (find-class (shape:member-target-type slot))))
+                         (make-object-initargs (shape:structure-slots target-class)
+                                               value)))
+                      (otherwise
+                       value)))))
              (make-object-initargs (slots payload)
                (cond
                  ((null slots) nil)
@@ -151,9 +151,6 @@
                                  (make-object-initarg-with-slot slot value))))
                            slots))
                  (t
-                  (make-object-initarg-with-slot slots payload))))
-             (make-object (output-class slots payload)
-               (apply #'make-instance output-class
-                      (make-object-initargs slots payload))))
+                  (make-object-initarg-with-slot slots payload)))))
       (make-object-initargs (shape:http-payload-slots output-class)
                             payload))))
