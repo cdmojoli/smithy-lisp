@@ -111,7 +111,7 @@
                      (deserialize-output-payload protocol error-class parsed-payload))))))))))
 
 (defun operation:invoke-operation (operation input)
-  (let* ((service (service:operation-service (operation:operation-name operation)))
+  (let* ((service (service:operation-service operation))
          (protocol-class (find-protocol (service:service-protocol service))))
     (unless protocol-class
       (error "Unknown protocol: ~A" (service:service-protocol service)))

@@ -3,11 +3,11 @@
   (:import-from #:alexandria
                 #:starts-with-subseq)
   (:local-nicknames
+   (#:operation #:smithy/sdk/operation)
    (#:assoc #:assoc-utils))
   (:export #:define-service
            #:service-name
            #:service-shape-name
-           #:find-service
            #:operation-service
            #:service-protocol
            #:aws-service
@@ -48,20 +48,18 @@
                   (return 'service))
          initargs))
 
-(defvar *loaded-services* (make-hash-table :test 'eq))
+(defvar *package-services* (make-hash-table :test 'eq))
 
-(defun find-service (name)
-  (values (gethash name *loaded-services*)))
+(defun package-service (package)
+  (values (gethash package *package-services*)))
 
-(defun operation-service (operation-name)
-  (loop for service being the hash-value of *loaded-services*
-        if (find operation-name (service-operations service) :test 'eq)
-          do (return service)))
+(defun operation-service (operation)
+  (package-service (symbol-package (operation:operation-name operation))))
 
 (defmacro define-service (name &rest args &key shape-name version title operations errors traits xml-namespace)
   (declare (ignore shape-name version title operations errors traits xml-namespace))
   `(progn
-     (setf (gethash ',name *loaded-services*)
+     (setf (gethash *package* *package-services*)
            (make-service :name ',name ,@args))
      ',name))
 
