@@ -17,7 +17,10 @@
   (:local-nicknames
    (#:shape #:smithy/sdk/shapes)
    (#:type #:smithy/sdk/smithy-types))
-  (:export #:xml))
+  (:export #:xml
+           #:xml-tag
+           #:xml-tag-name
+           #:xml-tag-body))
 (in-package #:smithy/sdk/protocols/xml)
 
 (defclass xml (protocol) ())
