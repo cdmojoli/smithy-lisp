@@ -1,5 +1,7 @@
 (defpackage #:smithy
   (:use #:cl)
+  (:import-from #:alexandria
+                #:compose)
   (:local-nicknames
    (#:spec #:smithy/spec)
    (#:codegen #:smithy/codegen)
@@ -57,7 +59,14 @@
                             (*package* package))
                        (uiop:with-output-file (out output-file :if-exists :supersede :if-does-not-exist :create)
                          (let ((package-name (make-symbol (string-upcase (format nil "~@[~A~]~A" prefix service)))))
-                           (prin1 `(uiop:define-package ,package-name (:use #:smithy/sdk)) out)
+                           (prin1 `(uiop:define-package ,package-name
+                                       (:use)
+                                     (:export ,@(mapcar (compose #'make-symbol
+                                                                 #'symbol-name
+                                                                 #'util:shape-id->symbol
+                                                                 #'first)
+                                                        spec)))
+                                  out)
                            (fresh-line out)
                            (prin1 `(in-package ,package-name) out)
                            (fresh-line out))
