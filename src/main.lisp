@@ -6,6 +6,7 @@
    (#:spec #:smithy/spec)
    (#:codegen #:smithy/codegen)
    (#:shape #:smithy/shapes)
+   (#:trait #:smithy/traits)
    (#:json #:smithy/json)
    (#:util #:smithy/utils))
   (:export #:codegen))
@@ -65,7 +66,14 @@
                                                                  #'symbol-name
                                                                  #'util:shape-id->symbol
                                                                  #'first)
-                                                        spec)))
+                                                        (remove-if
+                                                         (lambda (spec)
+                                                           (let ((shape (second spec)))
+                                                             (and (typep shape 'shape:structure)
+                                                                  (or (trait:input shape)
+                                                                      (trait:output shape)
+                                                                      (trait:error shape)))))
+                                                         spec))))
                                   out)
                            (fresh-line out)
                            (prin1 `(in-package ,package-name) out)
