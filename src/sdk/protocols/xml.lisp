@@ -26,9 +26,7 @@
 (defclass xml (protocol) ())
 
 (defstruct (xml-tag
-            (:constructor make-xml-tag (name body &key attributes namespace prefix
-                                        &aux
-                                          (body (ensure-list body))))
+            (:constructor make-xml-tag (name body &key attributes namespace prefix))
             (:copier nil)
             (:predicate nil))
   name
@@ -36,6 +34,43 @@
   attributes
   namespace
   prefix)
+
+(defstruct (xml-list (:include xml-tag)
+                     (:constructor make-xml-list (name body
+                                                  &key
+                                                    attributes
+                                                    namespace
+                                                    prefix
+                                                    member-xml-name
+                                                    flattened-p))
+                     (:copier nil)
+                     (:predicate nil))
+  member-xml-name
+  flattened-p)
+
+(defstruct (xml-map (:include xml-tag)
+                    (:constructor make-xml-map (name body
+                                                &key
+                                                  attributes
+                                                  namespace
+                                                  prefix
+                                                  key-xml-name
+                                                  value-xml-name
+                                                  flattened-p))
+                    (:copier nil)
+                    (:predicate nil))
+  key-xml-name
+  value-xml-name
+  flattened-p)
+
+(defstruct (xml-structure (:include xml-tag)
+                          (:constructor make-xml-structure (name body
+                                                            &key
+                                                              attributes
+                                                              namespace
+                                                              prefix))
+                          (:copier nil)
+                          (:predicate nil)))
 
 (define-serialize-rule (xml type:blob) (value)
   (etypecase value
@@ -83,58 +118,49 @@
         (let ((smithy-type (shape:member-smithy-type slot)))
           (case (ensure-car smithy-type)
             (type:list
-             (let* ((member-smithy-type (second smithy-type))
-                    (member-type (get member-smithy-type :smithy-type)))
-               (if (shape:member-xml-flattened-p slot)
-                   (mapcar (lambda (data)
-                             (make-xml-tag xml-tag-name
-                                           (serialize-data-as xml member-type data)
-                                           :namespace uri
-                                           :prefix prefix))
-                           (slot-value structure (c2mop:slot-definition-name slot)))
-                   (list
-                    (make-xml-tag xml-tag-name
-                                  (mapcar (lambda (data)
-                                            (make-xml-tag "member"
-                                                          (serialize-data-as xml member-type data)))
-                                          (slot-value structure (c2mop:slot-definition-name slot)))
-                                  :namespace uri
-                                  :prefix prefix)))))
-            (type:map
-             (let ((key-type (get (second smithy-type) :smithy-type))
-                   (value-type (get (third smithy-type) :smithy-type)))
-               (if (shape:member-xml-flattened-p slot)
-                   (mapcar (lambda (data)
-                             (make-xml-tag xml-tag-name
-                                           (list
-                                            (make-xml-tag "key"
-                                                          (serialize-data-as xml key-type (car data)))
-                                            (make-xml-tag "value"
-                                                          (serialize-data-as xml value-type (car data))))
-                                           :namespace uri
-                                           :prefix prefix))
-                           (slot-value structure (c2mop:slot-definition-name slot)))
-                   (list
-                    (make-xml-tag xml-tag-name
-                                  (mapcar (lambda (data)
-                                            (make-xml-tag "entry"
-                                                          (list
-                                                           (make-xml-tag "key"
-                                                                         (serialize-data-as xml key-type (car data)))
-                                                           (make-xml-tag "value"
-                                                                         (serialize-data-as xml value-type (car data))))))
-                                          (slot-value structure (c2mop:slot-definition-name slot)))
-                                  :namespace uri
-                                  :prefix prefix)))))
-            (otherwise
-             (list
-              (make-xml-tag xml-tag-name
-                            (serialize-data-as xml
-                                               (shape:member-smithy-type slot)
-                                               (slot-value structure (c2mop:slot-definition-name slot))
-                                               (shape:member-target-type slot))
+             (make-xml-list xml-tag-name
+                            (mapcar (lambda (member)
+                                      (selialize-data-as xml
+                                                         (second smithy-type)
+                                                         member
+                                                         (shape:member-target-type slot)))
+                                    (slot-value structure (c2mop:slot-definition-name slot)))
                             :namespace uri
-                            :prefix prefix)))))))))
+                            :prefix prefix
+                            :member-xml-name (or (get (shape:member-target-type slot) :member-xml-name)
+                                                 "member")
+                            :flattened-p (shape:member-xml-flattened-p slot)))
+            (type:map
+             (make-xml-map xml-tag-name
+                           (mapcar (lambda (entry)
+                                     (cons (car entry)
+                                           (serialize-data-as xml
+                                                              (shape:member-target-type slot)
+                                                              (cdr entry))))
+                                   (slot-value structure (c2mop:slot-definition-name slot)))
+                           :key-xml-name (or (get (shape:member-target-type slot) :key-xml-name)
+                                             "key")
+                           :value-xml-name (or (get (shape:member-target-type slot) :value-xml-name)
+                                               "value")
+                           :namespace uri
+                           :prefix prefix
+                           :flattened-p (shape:member-xml-flattened-p slot)))
+            ((shape:smithy-structure shape:smithy-union)
+             (make-xml-structure xml-tag-name
+                                 (serialize-data-as xml
+                                                    (shape:member-smithy-type slot)
+                                                    (slot-value structure (c2mop:slot-definition-name slot))
+                                                    (shape:member-target-type slot))
+                                 :namespace uri
+                                 :prefix prefix))
+            (otherwise
+             (make-xml-tag xml-tag-name
+                           (serialize-data-as xml
+                                              (shape:member-smithy-type slot)
+                                              (slot-value structure (c2mop:slot-definition-name slot))
+                                              (shape:member-target-type slot))
+                           :namespace uri
+                           :prefix prefix))))))))
 
 (define-serialize-rule ((xml xml) shape:smithy-structure) (value)
   (check-type value shape:smithy-structure)
@@ -146,53 +172,110 @@
                          (remove-if #'shape:member-xml-attribute-p slots)
                          slots))
          (body (mappend (lambda (slot)
-                          (serialize-xml-member-slot xml value slot))
+                          (ensure-list (serialize-xml-member-slot xml value slot)))
                         body-slots)))
 
     (when body
       (destructuring-bind (&key uri prefix) (shape:xml-namespace value)
-        (make-xml-tag xml-tag-name
-                      body
-                      :attributes
-                      (mapcar (lambda (slot)
-                                (let ((smithy-type (shape:member-smithy-type slot)))
-                                  (cons (or (shape:member-xml-name slot)
-                                            (shape:member-name slot))
-                                        (serialize-data-as xml
-                                                           (ensure-car smithy-type)
-                                                           (slot-value value (c2mop:slot-definition-name slot))
-                                                           (shape:member-target-type slot)))))
-                              attribute-slots)
-                      :namespace uri
-                      :prefix prefix)))))
+        (make-xml-structure xml-tag-name
+                            body
+                            :attributes
+                            (mapcar (lambda (slot)
+                                      (let ((smithy-type (shape:member-smithy-type slot)))
+                                        (cons (or (shape:member-xml-name slot)
+                                                  (shape:member-name slot))
+                                              (serialize-data-as xml
+                                                                 (ensure-car smithy-type)
+                                                                 (slot-value value (c2mop:slot-definition-name slot))
+                                                                 (shape:member-target-type slot)))))
+                                    attribute-slots)
+                            :namespace uri
+                            :prefix prefix)))))
 
 (defmethod encode-payload ((xml xml) payload)
-  (labels ((to-xml (parent elem)
-             (etypecase elem
-               (xml-tag
-                (let ((node
-                        (plump:make-element parent
-                                            (xml-tag-name elem)
-                                            :attributes
-                                            (alist-hash-table
-                                             (append
-                                              (xml-tag-attributes payload)
-                                              (when (xml-tag-namespace payload)
-                                                (cons (format nil "xmlns~@[:~A~]"
-                                                              (xml-tag-prefix payload))
-                                                      (xml-tag-namespace payload))))))))
-                  (map nil
-                       (lambda (elem)
-                         (to-xml node elem))
-                       (ensure-list (xml-tag-body elem)))
-                  node))
-               (string
-                (plump:make-text-node parent elem)))))
-    (when payload
-      (let ((root (plump:make-root)))
-        (to-xml root payload)
-        (with-output-to-string (*standard-output*)
-          (plump:serialize root))))))
+  (macrolet ((make-element (parent child)
+               `(plump:make-element ,parent
+                                    ,child
+                                    :attributes
+                                    (alist-hash-table
+                                     (append
+                                      (xml-tag-attributes payload)
+                                      (when (xml-tag-namespace payload)
+                                        (cons (format nil "xmlns~@[:~A~]"
+                                                      (xml-tag-prefix payload))
+                                              (xml-tag-namespace payload))))))))
+    (labels ((to-xml (parent elem)
+               (etypecase elem
+                 (xml-list
+                  (cond
+                    ((xml-list-flattened-p elem)
+                     (map nil (lambda (child)
+                                (let ((node (make-element parent
+                                                          (xml-tag-name elem))))
+                                  (to-xml node child)))
+                          (xml-tag-body elem)))
+                    (t
+                     (let ((node (make-element parent
+                                               (xml-tag-name elem))))
+                       (map nil (lambda (child)
+                                  (let ((node
+                                            (plump:make-element node
+                                                                (xml-list-member-xml-name elem))))
+                                    (to-xml node child)))
+                            (xml-tag-body elem))))))
+                 (xml-map
+                  (cond
+                    ((xml-map-flattened-p elem)
+                     (map nil (lambda (key-value)
+                                (destructuring-bind (key . value) key-value
+                                  (let* ((node
+                                             (make-element parent
+                                                           (xml-tag-name elem)))
+                                         (key-elem
+                                           (plump:make-element node
+                                                               (xml-map-key-xml-name elem)))
+                                         (value-elem
+                                           (plump:make-element node
+                                                               (xml-map-value-xml-name elem))))
+                                    (plump:make-text-node key-elem key)
+                                    (to-xml value-elem value))))
+                          (xml-tag-body elem)))
+                    (t
+                     (let ((node
+                               (make-element parent
+                                             (xml-tag-name elem))))
+                       (map nil (lambda (key-value)
+                                  (let* ((entry (plump:make-element node "entry"))
+                                         (key-elem (plump:make-element entry
+                                                                       (xml-map-key-xml-name elem)))
+                                         (value-elem (plump:make-element entry
+                                                                         (xml-map-value-xml-name elem))))
+                                    (plump:make-text-node key-elem (car key-value))
+                                    (to-xml value-elem (cdr key-value))))
+                            (xml-tag-body elem))))))
+                 (xml-structure
+                  (let ((node
+                            (make-element parent
+                                          (xml-tag-name elem))))
+                    (map nil (lambda (child)
+                               (to-xml node child))
+                         (xml-tag-body elem))))
+                 (xml-tag
+                  (let ((node
+                            (make-element parent
+                                          (xml-tag-name elem))))
+                    (map nil
+                         (lambda (elem)
+                           (to-xml node elem))
+                         (ensure-list (xml-tag-body elem)))
+                    node))
+                 (string
+                  (plump:make-text-node parent elem)))))
+      (when payload
+        (let ((root (plump:make-root)))
+          (to-xml root payload)
+          (with-output-to-string (*standard-output*)
+            (plump:serialize root)))))))
 
 (defmethod decode-payload ((xml xml) content-type payload)
   (cond
@@ -240,14 +323,14 @@
     (destructuring-bind
         (&key uri prefix)
         (shape:member-xml-namespace value)
-      (make-xml-tag xml-tag-name
-                    (loop for slot in (shape:structure-slots (class-of value))
-                          when (slot-boundp value (c2mop:slot-definition-name slot))
-                          do (return (list (serialize-xml-member-slot xml
-                                                                      value
-                                                                      slot))))
-                    :namespace uri
-                    :prefix prefix))))
+      (make-xml-structure xml-tag-name
+                          (loop for slot in (shape:structure-slots (class-of value))
+                                when (slot-boundp value (c2mop:slot-definition-name slot))
+                                  do (return (serialize-xml-member-slot xml
+                                                                        value
+                                                                        slot)))
+                          :namespace uri
+                          :prefix prefix))))
 
 (defmethod deserialize-output-payload ((xml xml) output-class payload)
   (labels ((make-object-initarg-with-slot (slot values)
