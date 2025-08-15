@@ -153,7 +153,12 @@
 (defclass smithy-structure () ())
 
 (defun structure-shape-name (structure)
-  (first (slot-value (class-of structure) 'shape-name)))
+  (first
+   (etypecase structure
+     (smithy-structure-metaclass
+      (slot-value structure 'shape-name))
+     (smithy-structure
+      (slot-value (class-of structure) 'shape-name)))))
 
 (defclass structure-member-class (c2mop:standard-direct-slot-definition)
   ((member-name :initarg :member-name
