@@ -7,6 +7,7 @@
    (#:assoc #:assoc-utils))
   (:export #:define-service
            #:service-name
+           #:service-version
            #:service-shape-name
            #:operation-service
            #:service-protocol
@@ -19,7 +20,8 @@
          :reader service-name)
    (shape-name :initarg :shape-name
                :reader service-shape-name)
-   (version :initarg :version)
+   (version :initarg :version
+            :reader service-version)
    (title :initarg :title)
    (operations :initarg :operations
                :accessor service-operations)
