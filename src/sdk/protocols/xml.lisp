@@ -280,7 +280,8 @@
 (defmethod decode-payload ((xml xml) content-type payload)
   (cond
     ((streamp payload) payload)
-    ((equal content-type "application/xml")
+    ((or (equal content-type "application/xml")
+         (equal content-type "text/xml"))
      (let* ((root (plump:parse payload))
             (children (plump:child-elements root)))
        (unless (= 0 (length children))
