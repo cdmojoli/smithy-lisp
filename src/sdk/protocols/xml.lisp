@@ -293,8 +293,10 @@
                              prefix)
                          (make-xml-tag
                           (plump:tag-name elem)
-                          (map 'list #'to-xml-tag
-                               (plump:children elem))
+                          (remove ""
+                                  (map 'list #'to-xml-tag
+                                       (plump:children elem))
+                                  :test 'equal)
                           :attributes
                           (loop for attr-name being the hash-keys of attrs
                                 using (hash-value value)
