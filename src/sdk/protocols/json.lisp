@@ -84,8 +84,8 @@
              (serialize-json-member-slot json value slot))
            (shape:structure-slots (class-of value))))
 
-(defmethod serialize-input ((json json) service input)
-  (declare (ignore service))
+(defmethod serialize-input ((json json) service operation input)
+  (declare (ignore service operation))
   (let ((slots (shape:http-payload-slots input)))
     (cond
       ((listp slots)

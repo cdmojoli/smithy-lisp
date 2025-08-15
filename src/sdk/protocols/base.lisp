@@ -73,19 +73,22 @@
                  (shape:http-header-values input))
        :payload (encode-payload
                  protocol
-                 (serialize-input
-                  protocol
-                  service input))))))
+                 (serialize-input protocol
+                                  service
+                                  operation
+                                  input))))))
 
 (defgeneric decode-payload (protocol content-type payload))
 
 (defgeneric encode-payload (protocol payload))
 
-(defgeneric find-error-shape (protocol operation status headers parsed-payload))
+(defgeneric find-error-shape (protocol operation status headers parsed-payload)
+  (:method (protocol operation status headers parsed-payload)
+    nil))
 
 (defgeneric send-request (protocol request))
 
-(defgeneric serialize-input (protocol service input))
+(defgeneric serialize-input (protocol service operation input))
 
 (defgeneric serialize-data-as (protocol smithy-type data &optional target-type))
 

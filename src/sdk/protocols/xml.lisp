@@ -120,7 +120,7 @@
             (type:list
              (make-xml-list xml-tag-name
                             (mapcar (lambda (member)
-                                      (selialize-data-as xml
+                                      (serialize-data-as xml
                                                          (second smithy-type)
                                                          member
                                                          (shape:member-target-type slot)))
@@ -307,12 +307,13 @@
                           :namespace namespace
                           :prefix prefix)))
                       (plump:text-node
-                       (plump:text elem)))))
+                       (string-trim '(#\Space #\Tab #\Newline #\Return)
+                                    (plump:text elem))))))
            (to-xml-tag (aref children 0))))))
     (t payload)))
 
-(defmethod serialize-input ((xml xml) service input)
-  (declare (ignore service))
+(defmethod serialize-input ((xml xml) service operation input)
+  (declare (ignore service operation))
   (serialize-data-as xml
                      'shape:smithy-structure
                      input))
