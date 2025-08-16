@@ -32,6 +32,7 @@
 
            #:xml-name
            #:xml-namespace
+           #:error-name
            #:error-code
            #:make-error-condition
            #:interface-slots
@@ -288,7 +289,9 @@
        ,@options)))
 
 (defclass smithy-error-metaclass (smithy-structure-metaclass)
-  ((error-code :initarg :error-code
+  ((error-name :initarg :error-name
+               :reader error-name)
+   (error-code :initarg :error-code
                :reader error-code)
    (condition-class :initarg :condition-class
                     :reader error-condition-class)))

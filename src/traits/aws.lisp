@@ -25,6 +25,8 @@
            #:rest-xml
            #:aws-query
            #:aws-query-error
+           #:aws-query-error-code
+           #:aws-query-error-http-response-code
            #:aws-query-compatible
            #:ec2-query
            #:ec2-query-name

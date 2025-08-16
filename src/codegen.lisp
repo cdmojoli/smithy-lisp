@@ -127,6 +127,8 @@
                          ,@(convert-xml-namespace-trait (trait:xml-namespace member)))))
                    (shape:members shape)))
         (:shape-name ,shape-name)
+        ,@(and (trait:aws-query-error shape)
+               `((:error-name ,(trait:aws-query-error-code (trait:aws-query-error shape)))))
         ,@(and (trait:error shape)
                `((:error-code ,(or (trait:http-error shape)
                                    (cond
