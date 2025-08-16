@@ -471,9 +471,12 @@ The map's values must be strings or lists of strings."
              http-header-slots)))
 
 (defun interface-streaming-p (interface)
-  (let* ((metaclass (etypecase interface
+  (let* ((metaclass (typecase interface
                       (smithy-input (class-of interface))
-                      (smithy-output-metaclass interface)))
+                      (smithy-output-metaclass interface)
+                      ((or smithy-structure
+                           smithy-structure-metaclass)
+                       (return-from interface-streaming-p nil))))
          (payload-slot (find-if #'member-http-payload
                                 (c2mop:class-direct-slots metaclass))))
     (and payload-slot
