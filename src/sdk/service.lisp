@@ -1,7 +1,9 @@
 (defpackage #:smithy/sdk/service
   (:use #:cl)
   (:import-from #:alexandria
-                #:starts-with-subseq)
+                #:starts-with-subseq
+                #:mappend
+                #:make-keyword)
   (:local-nicknames
    (#:operation #:smithy/sdk/operation)
    (#:assoc #:assoc-utils))
@@ -11,6 +13,8 @@
            #:service-shape-name
            #:operation-service
            #:service-protocol
+           #:service-protocol-name
+           #:service-protocol-args
            #:aws-service
            #:aws-service-arn-namespace))
 (in-package #:smithy/sdk/service)
@@ -30,8 +34,13 @@
    (xml-namespace :initarg :xml-namespace
                   :initform nil
                   :accessor service-xml-namespace)
-   (protocol :initarg :protocol
-             :initform nil
+   (protocol-name :initarg :protocol-name
+                  :initform nil
+                  :accessor service-protocol-name)
+   (protocol-args :initarg :protocol-args
+                  :initform nil
+                  :accessor service-protocol-args)
+   (protocol :initform nil
              :accessor service-protocol)))
 
 (defvar *custom-service-classes*
@@ -99,19 +108,23 @@
                                ((string= (first auth) "aws.auth#sigv4a")
                                 :sigv4a))
                             ,(assoc:aget (cdr auth) "name")))
-               :protocol
+               :protocol-name
                (and protocol
                     (cond
-                      ((string= (first protocol) "aws.protocols#restJson1")
+                      ((string= (car protocol) "aws.protocols#restJson1")
                        :rest-json1)
-                      ((string= (first protocol) "aws.protocols#awsJson1_0")
+                      ((string= (car protocol) "aws.protocols#awsJson1_0")
                        :aws-json1-0)
-                      ((string= (first protocol) "aws.protocols#awsJson1_1")
+                      ((string= (car protocol) "aws.protocols#awsJson1_1")
                        :aws-json1-1)
-                      ((string= (first protocol) "aws.protocols#restXml")
+                      ((string= (car protocol) "aws.protocols#restXml")
                        :rest-xml)
-                      ((string= (first protocol) "aws.protocols#awsQuery")
+                      ((string= (car protocol) "aws.protocols#awsQuery")
                        :aws-query)
-                      ((string= (first protocol) "aws.protocols#ec2Query")
+                      ((string= (car protocol) "aws.protocols#ec2Query")
                        :ec2-query)))
+               :protocol-args (mappend (lambda (kv)
+                                         (list (make-keyword (string-upcase (kebab:to-lisp-case (car kv))))
+                                               (cdr kv)))
+                                       (cdr protocol))
                initargs)))))

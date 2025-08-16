@@ -130,20 +130,26 @@
                      (hash-table-alist headers)
                      payload)))))))))
 
+(defun ensure-service-protocol (service)
+  (or (service:service-protocol service)
+      (setf (service:service-protocol service)
+            (let ((protocol-class (find-protocol (service:service-protocol-name service))))
+              (unless protocol-class
+                (error "Unknown protocol: ~A" (service:service-protocol-name service)))
+              (apply #'make-instance (class-name protocol-class)
+                     (service:service-protocol-args service))))))
+
 (defun operation:invoke-operation (operation input)
   (let* ((service (service:operation-service operation))
-         (protocol-class (find-protocol (service:service-protocol service))))
-    (unless protocol-class
-      (error "Unknown protocol: ~A" (service:service-protocol service)))
-    (let ((protocol (make-instance (class-name protocol-class))))
-      (parse-response protocol
-                      operation
-                      (send-request
-                       protocol
-                       (make-request protocol
-                                     service
-                                     operation
-                                     input))))))
+         (protocol (ensure-service-protocol service)))
+    (parse-response protocol
+                    operation
+                    (send-request
+                     protocol
+                     (make-request protocol
+                                   service
+                                   operation
+                                   input)))))
 
 (defmacro define-serialize-rule ((protocol-class smithy-types) (data &optional target-type) &body body)
   (with-gensyms (protocol ignore)
