@@ -28,6 +28,7 @@
            #:smithy-input
            #:smithy-output
            #:smithy-union
+           #:smithy-error
 
            #:xml-name
            #:xml-namespace

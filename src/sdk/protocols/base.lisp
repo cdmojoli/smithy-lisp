@@ -4,7 +4,8 @@
                 #:ensure-cons
                 #:with-gensyms
                 #:mappend
-                #:starts-with-subseq)
+                #:starts-with-subseq
+                #:hash-table-alist)
   (:local-nicknames
    (#:shape #:smithy/sdk/shapes)
    (#:operation #:smithy/sdk/operation)
@@ -106,12 +107,28 @@
                    (deserialize-output-payload protocol output-class parsed-payload))))
         (t
          (let* ((error-class-name (find-error-shape protocol operation status headers parsed-payload))
-                (error-class (find-class error-class-name)))
-           (error
-            (shape:make-error-condition
-             (append (deserialize-output-headers protocol error-class headers)
-                     ;; TODO: AWS's restXml protocol wraps the error response with ErrorResponse.
-                     (deserialize-output-payload protocol error-class parsed-payload))))))))))
+                (error-shape-class-name (and error-class-name
+                                             (get error-class-name :error-shape)))
+                (error-shape-class (and error-shape-class-name
+                                        (find-class error-shape-class-name))))
+           (cond
+             (error-shape-class
+              (error
+               (shape:make-error-condition
+                (append (deserialize-output-headers protocol error-shape-class headers)
+                        (deserialize-output-payload protocol error-shape-class parsed-payload)))))
+             (t
+              (error "Error returned for ~A (Code: ~A)
+
+=== Headers ===
+~S
+
+=== Body ===
+~A"
+                     (operation:operation-name operation)
+                     status
+                     (hash-table-alist headers)
+                     payload)))))))))
 
 (defun operation:invoke-operation (operation input)
   (let* ((service (service:operation-service operation))
