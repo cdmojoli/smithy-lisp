@@ -42,47 +42,56 @@
                  (shape:operation 5)
                  (otherwise 1)))))
 
+(defun codegen-from-json (json-file &key package-name (output *standard-output*))
+  (let* ((spec (read-aws-model json-file))
+         (spec:*spec* spec)
+         (*print-case* :downcase))
+    (let ((tmp-package (make-package '#:smithy-codegen))
+          (output-stream
+            (etypecase output
+              (stream output)
+              (pathname (open output :direction :output :if-exists :supersede :if-does-not-exist :create)))))
+      (unwind-protect
+           (let ((*standard-output* output-stream)
+                 (*package* tmp-package))
+             (let ((package-name (make-symbol (string-upcase package-name))))
+               (prin1 `(uiop:define-package ,package-name
+                           (:use)
+                         (:export ,@(mapcar (compose #'make-symbol
+                                                     #'symbol-name
+                                                     #'util:shape-id->symbol
+                                                     #'first)
+                                            (remove-if
+                                             (lambda (spec)
+                                               (let ((shape (second spec)))
+                                                 (and (typep shape 'shape:structure)
+                                                      (or (trait:input shape)
+                                                          (trait:output shape)
+                                                          (trait:error shape)))))
+                                             spec)))))
+               (fresh-line)
+               (prin1 `(cl:in-package ,package-name))
+               (fresh-line))
+             (mapc #'(lambda (shape-spec)
+                       (terpri)
+                       (prin1 (codegen:codegen-shape (first shape-spec) (second shape-spec)))
+                       (fresh-line))
+                   (sort-shape-specs spec)))
+        (delete-package tmp-package)
+        (when (pathnamep output)
+          (close output-stream))))))
+
 (defun codegen (models-dir output-dir &key services prefix)
   (check-type output-dir pathname)
-  (let ((output-dir (uiop:ensure-directory-pathname output-dir))
-        (package (make-package '#:smithy-codegen)))
+  (let ((output-dir (uiop:ensure-directory-pathname output-dir)))
     (ensure-directories-exist output-dir)
-    (unwind-protect
-         (progn
-           (mapc (lambda (service-and-json-file)
-                   (destructuring-bind (service &rest json-file) service-and-json-file
-                     (let* ((output-file (make-pathname :defaults output-dir
-                                                        :name service
-                                                        :type "lisp"))
-                            (spec (read-aws-model json-file))
-                            (spec:*spec* spec)
-                            (*print-case* :downcase)
-                            (*package* package))
-                       (uiop:with-output-file (out output-file :if-exists :supersede :if-does-not-exist :create)
-                         (let ((package-name (make-symbol (string-upcase (format nil "~@[~A~]~A" prefix service)))))
-                           (prin1 `(uiop:define-package ,package-name
-                                       (:use)
-                                     (:export ,@(mapcar (compose #'make-symbol
-                                                                 #'symbol-name
-                                                                 #'util:shape-id->symbol
-                                                                 #'first)
-                                                        (remove-if
-                                                         (lambda (spec)
-                                                           (let ((shape (second spec)))
-                                                             (and (typep shape 'shape:structure)
-                                                                  (or (trait:input shape)
-                                                                      (trait:output shape)
-                                                                      (trait:error shape)))))
-                                                         spec))))
-                                  out)
-                           (fresh-line out)
-                           (prin1 `(in-package ,package-name) out)
-                           (fresh-line out))
-                         (mapc #'(lambda (shape-spec)
-                                   (terpri out)
-                                   (prin1 (codegen:codegen-shape (first shape-spec) (second shape-spec)) out)
-                                   (fresh-line out))
-                               (sort-shape-specs spec))))))
-                 (aws-models models-dir services)))
-      (delete-package package)))
+    (mapc (lambda (service-and-json-file)
+            (destructuring-bind (service &rest json-file) service-and-json-file
+              (let ((output-file (make-pathname :defaults output-dir
+                                                :name service
+                                                :type "lisp")))
+                (codegen-from-json json-file
+                                   :package-name (format nil "~@[~A~]~A" prefix service)
+                                   :output output-file))))
+          (aws-models models-dir services)))
   (values))
