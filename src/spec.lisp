@@ -126,11 +126,13 @@
                  (read-traits (assoc:aget shape "traits"))))
       shape-obj)))
 
-(defun read-spec (object)
+(defun read-spec (object &key test)
   (check-type object list)
   (assoc:with-keys ((shapes "shapes")) object
     (loop for (shape-name . shape-info) in shapes
-          collect (list shape-name (read-shape shape-info)))))
+          when (or (null test)
+                   (funcall test shape-name))
+            collect (list shape-name (read-shape shape-info)))))
 
 (defun shape-id->type (shape-id)
   (multiple-value-bind (shape-name namespace)

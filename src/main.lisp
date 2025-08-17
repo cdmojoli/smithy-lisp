@@ -27,10 +27,10 @@
                               model-dir))
                       (uiop:subdirectories models-dir)))))
 
-(defun read-aws-model (json-file)
+(defun read-aws-model (json-file &key test)
   (check-type json-file pathname)
   (assert (uiop:file-exists-p json-file))
-  (spec:read-spec (json:parse json-file)))
+  (spec:read-spec (json:parse json-file) :test test))
 
 (defun sort-shape-specs (shape-specs)
   (sort shape-specs
@@ -42,8 +42,8 @@
                  (shape:operation 5)
                  (otherwise 1)))))
 
-(defun codegen-from-json (json-file &key package-name (output *standard-output*))
-  (let* ((spec (read-aws-model json-file))
+(defun codegen-from-json (json-file &key package-name (output *standard-output*) test)
+  (let* ((spec (read-aws-model json-file :test test))
          (spec:*spec* spec)
          (*print-case* :downcase))
     (let ((tmp-package (make-package '#:smithy-codegen))

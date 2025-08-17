@@ -225,7 +225,7 @@
        ,@(and (trait:endpoint shape)
               `(:endpoint-host-prefix ,(trait:endpoint-host-prefix (trait:endpoint shape))))
        ,@(and (trait:http-request-tests shape)
-              `(:http-request-tests
+              `(:request-tests
                 ,(mapcar (lambda (test)
                            (loop for (k v)
                                    on (list
