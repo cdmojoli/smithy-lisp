@@ -178,6 +178,8 @@
        :shape-name ,(util:parse-shape-id shape-id)
        :version ,(shape:service-version shape)
        :title ,(trait:title shape)
+       :operations ',(mapcar (compose #'spec:shape-id->type #'shape:reference-target)
+                             (shape:service-operations shape))
        ,@(when (shape:service-errors shape)
            `(:errors ',(mapcar (compose #'spec:shape-id->type #'shape:reference-target)
                                (shape:service-errors shape))))

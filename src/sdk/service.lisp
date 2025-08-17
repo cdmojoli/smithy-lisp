@@ -61,17 +61,28 @@
 
 (defvar *package-services* (make-hash-table :test 'eq))
 
-(defun package-service (package)
+(defun package-services (package)
   (values (gethash package *package-services*)))
 
 (defun operation-service (operation)
-  (package-service (symbol-package (operation:operation-name operation))))
+  (let* ((operation-name (operation:operation-name operation))
+         (services (package-services (symbol-package operation-name))))
+    (or (cond
+          ((null services) nil)
+          ((null (rest services))
+           (first services))
+          (t
+           (find-if (lambda (service)
+                      (find operation-name
+                            (service-operations service)))
+                    services)))
+        (error "No service is connected to this operation: ~A" operation))))
 
 (defmacro define-service (name &rest args &key shape-name version title operations errors traits xml-namespace)
   (declare (ignore shape-name version title operations errors traits xml-namespace))
   `(progn
-     (setf (gethash *package* *package-services*)
-           (make-service :name ',name ,@args))
+     (push (make-service :name ',name ,@args)
+           (gethash *package* *package-services*))
      ',name))
 
 (define-custom-service-trait "aws.api#service" aws-service)
