@@ -184,7 +184,7 @@
            `(:errors ',(mapcar (compose #'spec:shape-id->type #'shape:reference-target)
                                (shape:service-errors shape))))
        ,@(and (trait:xml-namespace shape)
-              `(:xml-namespace ,(convert-xml-namespace-trait (trait:xml-namespace shape))))
+              `(:xml-namespace ',(convert-xml-namespace-trait (trait:xml-namespace shape))))
        :traits ',(remove-if (lambda (trait)
                               (starts-with-subseq "smithy." (car trait)))
                             (trait:raw-traits shape)))))
