@@ -32,8 +32,8 @@
 (define-serialize-rule (json type:boolean) (value)
   (check-type value boolean)
   (if value
-      'json:true
-      'json:false))
+      'yason:true
+      'yason:false))
 
 (define-serialize-rule (json (type:byte type:short type:integer type:big-integer type:long)) (value)
   (check-type value integer)

@@ -15,7 +15,9 @@
            #:operation-method
            #:operation-uri
            #:operation-code
-           #:operation-host-prefix))
+           #:operation-host-prefix
+           #:operation-request-tests
+           #:operation-response-tests))
 (in-package #:smithy/sdk/operation)
 
 (defvar *operations* (make-hash-table :test 'eq))
@@ -52,7 +54,13 @@
    (response-algorithms :initarg :response-algorithms
                         :initform nil)
    (endpoint-host-prefix :initarg :endpoint-host-prefix
-                         :initform nil)))
+                         :initform nil)
+   (request-tests :initarg :request-tests
+                  :initform nil
+                  :reader operation-request-tests)
+   (response-tests :initarg :response-tests
+                   :initform nil
+                   :reader operation-response-tests)))
 
 (defmethod initialize-instance :after ((operation operation) &rest initargs &key errors &allow-other-keys)
   (declare (ignore initargs))
@@ -73,7 +81,8 @@
                                    request-checksum-required
                                    request-validation-mode-member
                                    response-algorithms
-                                   endpoint-host-prefix)
+                                   endpoint-host-prefix
+                                   request-tests response-tests)
   (let ((input-slots (shape:interface-slots (find-class input))))
     `(progn
        (setf (gethash ',name *operations*)
@@ -91,7 +100,9 @@
                             :request-checksum-required ,request-checksum-required
                             :request-validation-mode-member ,request-validation-mode-member
                             :response-algorithms ,response-algorithms
-                            :endpoint-host-prefix ,endpoint-host-prefix))
+                            :endpoint-host-prefix ,endpoint-host-prefix
+                            :request-tests ',request-tests
+                            :response-tests ',response-tests))
        (defun ,name (&rest args
                      &key ,@(mapcar #'c2mop:slot-definition-name input-slots))
          (declare (ignore ,@(mapcar #'c2mop:slot-definition-name input-slots)))

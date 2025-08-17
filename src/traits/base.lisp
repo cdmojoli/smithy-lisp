@@ -70,12 +70,13 @@
       trait-name
       (format nil "smithy.api#~A" trait-name)))
 
-(defmacro define-trait ((fn trait-name &optional (class 'trait) vectorp) &body members)
+(defmacro define-trait ((fn trait-name &optional (class 'trait) vectorp conc-name) &body members)
   (check-type fn symbol)
   (let ((fn (ensure-car fn))
         (trait-name (normalize-trait-name trait-name)))
     `(progn
-       (defstruct ,fn
+       (defstruct (,fn ,@(and conc-name
+                          `((:conc-name ,conc-name))))
          ,@(mapcar #'first members))
        (setf (gethash ,trait-name *traits*)
              (make-instance ',class

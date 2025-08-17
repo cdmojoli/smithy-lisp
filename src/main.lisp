@@ -30,7 +30,7 @@
 (defun read-aws-model (json-file)
   (check-type json-file pathname)
   (assert (uiop:file-exists-p json-file))
-  (spec:read-spec (json:parse json-file :boolean-as-symbol t)))
+  (spec:read-spec (json:parse json-file)))
 
 (defun sort-shape-specs (shape-specs)
   (sort shape-specs
@@ -50,7 +50,9 @@
           (output-stream
             (etypecase output
               (stream output)
-              (pathname (open output :direction :output :if-exists :supersede :if-does-not-exist :create)))))
+              (pathname
+               (ensure-directories-exist output)
+               (open output :direction :output :if-exists :supersede :if-does-not-exist :create)))))
       (unwind-protect
            (let ((*standard-output* output-stream)
                  (*package* tmp-package))

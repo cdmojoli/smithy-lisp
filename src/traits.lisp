@@ -9,4 +9,5 @@
                  #:smithy/traits/streaming
                  #:smithy/traits/http
                  #:smithy/traits/endpoint
-                 #:smithy/traits/aws))
+                 #:smithy/traits/aws
+                 #:smithy/traits/test))

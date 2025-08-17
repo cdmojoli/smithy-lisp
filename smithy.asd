@@ -5,7 +5,7 @@
                "closer-mop"
                "split-sequence"
                "kebab"
-               "cl-json"
+               "yason"
                "babel"
                "assoc-utils")
   :pathname "src"
@@ -25,7 +25,8 @@
      (:file "streaming")
      (:file "http")
      (:file "endpoint")
-     (:file "aws")))
+     (:file "aws")
+     (:file "test")))
    (:file "traits")
    (:module "shapes-subpackages"
     :pathname "shapes"
@@ -57,7 +58,7 @@
                "quri"
                "cl-ppcre"
                "local-time"
-               "cl-json"
+               "yason"
                "plump"
                "cl-base64"
                "assoc-utils")
