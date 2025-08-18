@@ -5,7 +5,8 @@
   (:local-nicknames
    (#:shape #:smithy/sdk/shapes)
    (#:util #:smithy/sdk/utils))
-  (:export #:define-operation
+  (:export #:find-operation
+           #:define-operation
            #:invoke-operation
            #:operation-name
            #:operation-shape-name
@@ -21,6 +22,11 @@
 (in-package #:smithy/sdk/operation)
 
 (defvar *operations* (make-hash-table :test 'eq))
+
+(defun find-operation (operation-name)
+  (check-type operation-name symbol)
+  (or (gethash operation-name *operations*)
+      (error "Operation '~A' not found" operation-name)))
 
 (defclass operation ()
   ((name :initarg :name
