@@ -403,50 +403,44 @@ The map's values must be strings or lists of strings."
      (let* ((slots (interface-slots (class-of interface)))
             (http-query-params-slot (find-if #'input-member-http-query-params
                                              slots))
-            (http-query-slots (unless http-query-params-slot
-                                (remove-if-not #'input-member-http-query
-                                               slots))))
-       (cond
-         (http-query-params-slot
-          (when (slot-boundp interface (c2mop:slot-definition-name http-query-params-slot))
-            (map->query-params
-             (slot-value interface (c2mop:slot-definition-name http-query-params-slot)))))
-         (t
-          (mappend (lambda (slot)
-                     (when (slot-boundp interface (c2mop:slot-definition-name slot))
-                       (let* ((value (slot-value interface (c2mop:slot-definition-name slot)))
-                              (value (if (eq (member-smithy-type slot) 'type:enum)
-                                         (typecase value
-                                           (string value)
-                                           (otherwise
-                                            (enum-value (member-target-type slot) value)))
-                                         value))
-                              (value (util:to-string value (member-smithy-type slot))))
-                         (when value
-                           (typecase value
-                             ;; list is a list as map won't come here.
-                             (list
-                              (mapcar (lambda (v)
-                                        (cons
-                                         (input-member-http-query slot)
-                                         v))
-                                      value))
-                             (otherwise
-                              (list (cons
-                                     (input-member-http-query slot)
-                                     value))))))))
-                   http-query-slots)))))
-    (smithy-structure nil)))
+            (http-query-slots (remove-if-not #'input-member-http-query
+                                             slots)))
+       (append
+        (and http-query-params-slot
+             (when (slot-boundp interface (c2mop:slot-definition-name http-query-params-slot))
+               (map->query-params
+                (slot-value interface (c2mop:slot-definition-name http-query-params-slot)))))
+        (mappend (lambda (slot)
+                   (when (slot-boundp interface (c2mop:slot-definition-name slot))
+                     (let* ((value (slot-value interface (c2mop:slot-definition-name slot)))
+                            (value (if (eq (member-smithy-type slot) 'type:enum)
+                                       (typecase value
+                                         (string value)
+                                         (otherwise
+                                          (enum-value (member-target-type slot) value)))
+                                       value))
+                            (value (util:to-string value (member-smithy-type slot))))
+                       (when value
+                         (typecase value
+                           ;; list is a list as map won't come here.
+                           (list
+                            (mapcar (lambda (v)
+                                      (cons
+                                       (input-member-http-query slot)
+                                       v))
+                                    value))
+                           (otherwise
+                            (list (cons
+                                   (input-member-http-query slot)
+                                   value))))))))
+                 http-query-slots))))))
 
 (defun http-header-slots (interface)
-  (etypecase interface
-    ((or smithy-input smithy-output)
-     (let ((metaclass (etypecase interface
-                        (smithy-input (class-of interface))
-                        (smithy-output-metaclass interface))))
-       (remove-if-not (disjoin #'member-http-prefix-headers #'member-http-header)
-                      (interface-slots metaclass))))
-    (smithy-structure nil)))
+  (let ((metaclass (etypecase interface
+                     (smithy-structure (class-of interface))
+                     (smithy-output-metaclass interface))))
+    (remove-if-not (disjoin #'member-http-prefix-headers #'member-http-header)
+                   (interface-slots metaclass))))
 
 (defun http-header-values (interface)
   (etypecase interface
@@ -481,11 +475,8 @@ The map's values must be strings or lists of strings."
 
 (defun interface-streaming-p (interface)
   (let* ((metaclass (etypecase interface
-                      (smithy-input (class-of interface))
-                      (smithy-output-metaclass interface)
-                      ((or smithy-structure
-                           smithy-structure-metaclass)
-                       (return-from interface-streaming-p nil))))
+                      (smithy-structure (class-of interface))
+                      (smithy-structure-metaclass interface)))
          (payload-slot (find-if #'member-http-payload
                                 (c2mop:class-direct-slots metaclass))))
     (and payload-slot
@@ -493,12 +484,8 @@ The map's values must be strings or lists of strings."
 
 (defun http-payload-slots (interface)
   (let ((metaclass (etypecase interface
-                     (smithy-input (class-of interface))
-                     (smithy-output-metaclass interface)
-                     ((or smithy-structure
-                          smithy-structure-metaclass)
-                      (return-from http-payload-slots
-                        (interface-slots (class-of interface)))))))
+                     (smithy-structure (class-of interface))
+                     (smithy-structure-metaclass interface))))
     (or (find-if #'member-http-payload
                  (c2mop:class-direct-slots metaclass))
         (remove-if (etypecase interface

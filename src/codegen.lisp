@@ -79,10 +79,19 @@
   (multiple-value-bind (shape-name namespace)
       (util:parse-shape-id shape-id)
     (declare (ignore namespace))
-    (let ((shape-class-name (util:shape-name->symbol shape-name)))
+    (let ((shape-class-name (util:shape-name->symbol shape-name))
+          (is-input (or (trait:input shape)
+                        (find-if (lambda (member)
+                                   (or (trait:http-label member)
+                                       (trait:host-label member)
+                                       (trait:http-query member)
+                                       (trait:http-query-params member)))
+                                 (shape:members shape))))
+          (is-output (or (trait:output shape)
+                         (trait:http-response-code shape))))
       `(,(cond
-           ((trait:input shape) 'sdk:define-input)
-           ((trait:output shape) 'sdk:define-output)
+           (is-input 'sdk:define-input)
+           (is-output 'sdk:define-output)
            ((trait:error shape) 'sdk:define-error)
            (t 'sdk:define-structure))
         ,shape-class-name
@@ -97,10 +106,10 @@
                          ,@(when (trait:required member)
                              '(:required t))
                          :member-name ,member-name
-                         ,@(and (trait:input shape)
+                         ,@(and is-input
                                 (trait:http-label member)
                                 `(:http-label ,(trait:http-label member)))
-                         ,@(and (trait:input shape)
+                         ,@(and is-input
                                 (trait:host-label member)
                                 `(:host-label ,(trait:host-label member)))
                          ,@(and (trait:http-header member)
@@ -109,11 +118,13 @@
                                 '(:http-payload t))
                          ,@(and (trait:http-prefix-headers member)
                                 `(:http-prefix-headers ,(trait:http-prefix-headers member)))
-                         ,@(and (trait:http-query member)
+                         ,@(and is-input
+                                (trait:http-query member)
                                 `(:http-query ,(trait:http-query member)))
-                         ,@(and (trait:http-query-params member)
+                         ,@(and is-input
+                                (trait:http-query-params member)
                                 '(:http-query-params t))
-                         ,@(and (trait:output shape)
+                         ,@(and is-output
                                 (trait:http-response-code member)
                                 '(:http-response-code t))
                          ,@(and (trait:json-name member)
