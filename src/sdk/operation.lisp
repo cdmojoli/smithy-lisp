@@ -8,6 +8,7 @@
   (:export #:find-operation
            #:define-operation
            #:invoke-operation
+           #:operation
            #:operation-name
            #:operation-shape-name
            #:operation-input

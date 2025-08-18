@@ -17,6 +17,7 @@
            #:find-protocol
            #:send-request
            #:make-request
+           #:make-request-with-protocol
            #:parse-response
            #:serialize-input
            #:serialize-data-as
@@ -52,7 +53,7 @@
   (:method (protocol service operation input)
     nil))
 
-(defgeneric make-request (protocol service operation input)
+(defgeneric make-request-with-protocol (protocol service operation input)
   (:method (protocol service operation input)
     ;; http endpoint may contain queries
     (let ((path-uri (and (operation:operation-uri operation)
@@ -144,17 +145,29 @@
               (apply #'make-instance (class-name protocol-class)
                      (service:service-protocol-args service))))))
 
+(defun make-request (operation input)
+  (etypecase operation
+    (symbol (make-request (operation:find-operation operation) input))
+    (operation:operation
+     (let* ((service (service:operation-service operation))
+            (protocol (ensure-service-protocol service)))
+       (make-request-with-protocol protocol
+                                   service
+                                   operation
+                                   input)))))
+
 (defun operation:invoke-operation (operation input)
+  (check-type operation operation:operation)
   (let* ((service (service:operation-service operation))
          (protocol (ensure-service-protocol service)))
     (parse-response protocol
                     operation
                     (send-request
                      protocol
-                     (make-request protocol
-                                   service
-                                   operation
-                                   input)))))
+                     (make-request-with-protocol protocol
+                                                 service
+                                                 operation
+                                                 input)))))
 
 (defmacro define-serialize-rule ((protocol-class smithy-types) (data &optional target-type) &body body)
   (with-gensyms (protocol ignore)
