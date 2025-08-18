@@ -131,7 +131,7 @@
      (defmethod enum ((id (eql ',name)) value)
        (cond
          ,@(mapcar (lambda (member)
-                     `((string= value ,(second member)) ,(first member)))
+                     `((equal value ,(second member)) ,(first member)))
                    members)
          (t (or ,@(mapcar (lambda (mixin)
                             `(enum ',mixin value))
