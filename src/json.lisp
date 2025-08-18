@@ -17,4 +17,4 @@
 
 (defun encode (data)
   (with-output-to-string (s)
-    (yason:encode data s)))
+    (yason:encode-alist data s)))
