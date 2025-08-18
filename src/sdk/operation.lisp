@@ -67,11 +67,13 @@
   (when errors
     (setf (slot-value operation 'errors)
           (mapcar (lambda (error)
+                    (unless (get error :error-shape)
+                      (error "~S isn't defined or not an error shape." error))
                     (cons (shape:error-code (find-class (get error :error-shape)))
                           error))
                   errors))))
 
-(declaim (ftype (function (operation shape:smithy-input)) invoke-operation))
+(declaim (ftype (function (operation (or shape:smithy-input null))) invoke-operation))
 
 (defmacro define-operation (name &key input output errors
                                    shape-name
@@ -83,7 +85,12 @@
                                    response-algorithms
                                    endpoint-host-prefix
                                    request-tests response-tests)
-  (let ((input-slots (shape:interface-slots (find-class input))))
+  (let* ((input (and (not (eq input 'cl:null))
+                     input))
+         (output (and (not (eq output 'cl:null))
+                      output))
+         (input-slots (and input
+                          (shape:interface-slots (find-class input)))))
     `(progn
        (setf (gethash ',name *operations*)
              (make-instance 'operation
@@ -103,12 +110,17 @@
                             :endpoint-host-prefix ,endpoint-host-prefix
                             :request-tests ',request-tests
                             :response-tests ',response-tests))
-       (defun ,name (&rest args
-                     &key ,@(mapcar #'c2mop:slot-definition-name input-slots))
-         (declare (ignore ,@(mapcar #'c2mop:slot-definition-name input-slots)))
+       (defun ,name ,(if input
+                         `(&rest args
+                                 &key ,@(mapcar #'c2mop:slot-definition-name input-slots))
+                         ())
+         ,@(and input
+                `((declare (ignore ,@(mapcar #'c2mop:slot-definition-name input-slots)))))
 
          (invoke-operation (gethash ',name *operations*)
-                           (apply #'make-instance ',input args)))
+                           ,(if input
+                                `(apply #'make-instance ',input args)
+                                nil)))
        ',name)))
 
 (defun operation-host-prefix (operation labels)

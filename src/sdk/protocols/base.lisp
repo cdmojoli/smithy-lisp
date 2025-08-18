@@ -57,27 +57,31 @@
     ;; http endpoint may contain queries
     (let ((path-uri (and (operation:operation-uri operation)
                          (quri:uri (util:apply-uri-pattern (operation:operation-uri operation)
-                                                           (shape:http-label-values input))))))
+                                                           (and input
+                                                                (shape:http-label-values input)))))))
       (http:make-request
        :service-name (service:service-name service)
        :method (operation:operation-method operation)
        :host-prefix (operation:operation-host-prefix operation
-                                                     (shape:http-label-values input))
+                                                     (and input
+                                                          (shape:http-label-values input)))
        :path-info (if path-uri
                       (quri:uri-path path-uri)
                       "/")
        :query (append (and path-uri
                            (quri:uri-query-params path-uri))
                       (shape:http-query-values input))
-       :headers (append
-                 (additional-headers protocol service operation input)
-                 (shape:http-header-values input))
+       :headers (and input
+                     (append
+                      (additional-headers protocol service operation input)
+                      (shape:http-header-values input)))
        :payload (encode-payload
                  protocol
-                 (serialize-input protocol
-                                  service
-                                  operation
-                                  input))))))
+                 (and input
+                      (serialize-input protocol
+                                       service
+                                       operation
+                                       input)))))))
 
 (defgeneric decode-payload (protocol content-type payload))
 
@@ -101,10 +105,11 @@
            (parsed-payload (decode-payload protocol (gethash "content-type" headers) payload)))
       (cond
         ((<= 200 status 299)
-         (let* ((output-class-name (operation:operation-output operation))
-                (output-class (find-class output-class-name)))
-           (append (deserialize-output-headers protocol output-class headers)
-                   (deserialize-output-payload protocol output-class parsed-payload))))
+         (when (operation:operation-output operation)
+           (let* ((output-class-name (operation:operation-output operation))
+                  (output-class (find-class output-class-name)))
+             (append (deserialize-output-headers protocol output-class headers)
+                     (deserialize-output-payload protocol output-class parsed-payload)))))
         (t
          (let* ((error-class-name (find-error-shape protocol operation status headers parsed-payload))
                 (error-shape-class-name (and error-class-name
