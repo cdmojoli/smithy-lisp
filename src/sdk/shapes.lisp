@@ -433,7 +433,8 @@ The map's values must be strings or lists of strings."
                             (list (cons
                                    (input-member-http-query slot)
                                    value))))))))
-                 http-query-slots))))))
+                 http-query-slots))))
+    (smithy-structure nil)))
 
 (defun http-header-slots (interface)
   (let ((metaclass (etypecase interface
@@ -475,8 +476,11 @@ The map's values must be strings or lists of strings."
 
 (defun interface-streaming-p (interface)
   (let* ((metaclass (etypecase interface
-                      (smithy-structure (class-of interface))
-                      (smithy-structure-metaclass interface)))
+                     (smithy-input (class-of interface))
+                     (smithy-output-metaclass interface)
+                     ((or smithy-structure
+                          smithy-structure-metaclass)
+                      (return-from interface-streaming-p nil))))
          (payload-slot (find-if #'member-http-payload
                                 (c2mop:class-direct-slots metaclass))))
     (and payload-slot
@@ -484,8 +488,11 @@ The map's values must be strings or lists of strings."
 
 (defun http-payload-slots (interface)
   (let ((metaclass (etypecase interface
-                     (smithy-structure (class-of interface))
-                     (smithy-structure-metaclass interface))))
+                     (smithy-input (class-of interface))
+                     (smithy-output-metaclass interface)
+                     ((or smithy-structure
+                          smithy-structure-metaclass)
+                      (return-from http-payload-slots nil)))))
     (or (find-if #'member-http-payload
                  (c2mop:class-direct-slots metaclass))
         (remove-if (etypecase interface
