@@ -12,6 +12,7 @@
            #:define-structure
            #:define-input
            #:define-output
+           #:define-interface
            #:define-error
            #:smithy-structure
            #:smithy-input

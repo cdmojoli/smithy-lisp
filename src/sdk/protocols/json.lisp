@@ -94,10 +94,11 @@
                 slots))
       (t
        (let ((slot slots))
-         (serialize-data-as json
-                            (shape:member-smithy-type slot)
-                            (slot-value input (c2mop:slot-definition-name slot))
-                            (shape:member-target-type slot)))))))
+         (when (slot-boundp input (c2mop:slot-definition-name slot))
+           (serialize-data-as json
+                              (shape:member-smithy-type slot)
+                              (slot-value input (c2mop:slot-definition-name slot))
+                              (shape:member-target-type slot))))))))
 
 (define-serialize-rule ((json json) shape:smithy-union) (value)
   (loop for slot in (shape:structure-slots (class-of value))
