@@ -8,6 +8,8 @@
    (#:operation #:smithy/sdk/operation)
    (#:assoc #:assoc-utils))
   (:export #:define-service
+           #:package-services
+           #:service-operations
            #:service-name
            #:service-version
            #:service-shape-name
