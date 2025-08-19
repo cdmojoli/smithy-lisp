@@ -42,7 +42,7 @@
                  (shape:operation 5)
                  (otherwise 1)))))
 
-(defun codegen-from-json (json-file &key package-name (output *standard-output*) test)
+(defun codegen-from-json (json-file &key package-name use (output *standard-output*) test)
   (let* ((spec (read-aws-model json-file :test test))
          (spec:*spec* spec)
          (*print-case* :downcase))
@@ -58,7 +58,7 @@
                  (*package* tmp-package))
              (let ((package-name (make-symbol (string-upcase package-name))))
                (prin1 `(uiop:define-package ,package-name
-                           (:use)
+                           (:use ,@use)
                          (:export ,@(mapcar (compose #'make-symbol
                                                      #'symbol-name
                                                      #'util:shape-id->symbol
