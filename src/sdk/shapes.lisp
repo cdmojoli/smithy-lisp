@@ -39,6 +39,7 @@
            #:interface-slots
            #:structure-slots
            #:http-label-values
+           #:host-label-values
            #:http-query-values
            #:http-header-slots
            #:http-header-values
@@ -227,6 +228,7 @@
               (mappend #'structure-slots superclasses)))))
 
 (defclass smithy-interface-metaclass (smithy-structure-metaclass) ())
+(defclass smithy-interface (smithy-structure) ())
 
 (defclass interface-member-class (structure-member-class)
   ((http-header :initarg :http-header
@@ -245,7 +247,7 @@
 (defmacro define-interface (name superclasses direct-slots &rest options)
   `(eval-when (:compile-toplevel :load-toplevel :execute)
      (setf (get ',name :smithy-type) 'smithy-structure)
-     (defclass ,name (,@superclasses smithy-structure)
+     (defclass ,name (,@superclasses smithy-interface)
        ,direct-slots
        (:metaclass smithy-interface-metaclass)
        ,@options)))
@@ -255,8 +257,8 @@
     (or (get type :smithy-type)
         type)))
 
-(defclass smithy-input-metaclass (smithy-structure-metaclass) ())
-(defclass smithy-input (smithy-structure) ())
+(defclass smithy-input-metaclass (smithy-interface-metaclass) ())
+(defclass smithy-input (smithy-interface) ())
 
 (defclass input-member-class (interface-member-class)
   ((http-query :initarg :http-query
@@ -283,8 +285,8 @@
        (:metaclass smithy-input-metaclass)
        ,@options)))
 
-(defclass smithy-output-metaclass (smithy-structure-metaclass) ())
-(defclass smithy-output (smithy-structure) ())
+(defclass smithy-output-metaclass (smithy-interface-metaclass) ())
+(defclass smithy-output (smithy-interface) ())
 
 (defclass output-member-class (interface-member-class)
   ((http-response-code :initarg :http-response-code
@@ -402,6 +404,21 @@
               (interface-slots (class-of input)))))
     (smithy-structure nil)))
 
+(defun host-label-values (input)
+  (etypecase input
+    (smithy-input
+     (mapcar (lambda (slot)
+               (unless (slot-boundp input (c2mop:slot-definition-name slot))
+                 (error 'error:missing-http-label
+                        :label-name (c2mop:slot-definition-name slot)))
+               (cons
+                (member-name slot)
+                (slot-value input (c2mop:slot-definition-name slot))))
+             (remove-if-not
+              #'input-member-host-label
+              (interface-slots (class-of input)))))
+    (smithy-structure nil)))
+
 (defun map->query-params (alist)
   "Convert a map to an alist as query params that has multiple values.
 The map's values must be strings or lists of strings."
@@ -452,43 +469,52 @@ The map's values must be strings or lists of strings."
 
 (defun http-header-slots (interface)
   (let ((metaclass (etypecase interface
-                     (smithy-structure (class-of interface))
-                     (smithy-output-metaclass interface))))
+                     (smithy-interface (class-of interface))
+                     (smithy-interface-metaclass interface)
+                     ((or smithy-structure
+                          smithy-structure-metaclass)
+                      (return-from http-header-slots nil)))))
     (remove-if-not (disjoin #'member-http-prefix-headers #'member-http-header)
                    (interface-slots metaclass))))
 
 (defun http-header-values (interface)
-  (let ((http-header-slots (http-header-slots interface)))
-    (mappend (lambda (slot)
-               (when (slot-boundp interface (c2mop:slot-definition-name slot))
-                 (let ((value
-                         (slot-value interface (c2mop:slot-definition-name slot))))
-                   (cond
-                     ((member-http-prefix-headers slot)
-                      (check-type value assoc-utils:alist)
-                      (let ((header-prefix (member-http-prefix-headers slot)))
-                        (mapcar (lambda (kv)
-                                  (cons (format nil "~(~A~A~)" header-prefix (car kv))
-                                        (cdr kv)))
-                                value)))
-                     (t
-                      (let* ((value (if (eq (member-smithy-type slot) 'type:enum)
-                                        (enum-value (member-target-type slot) value)
-                                        value))
-                             (value (util:to-string value (member-smithy-type slot))))
-                        (when value
-                          (list
-                           (cons (member-http-header slot)
-                                 (typecase value
-                                   (cons (format nil "~{~A~^, ~}" value))
-                                   (otherwise
-                                    value)))))))))))
-             http-header-slots)))
+  (etypecase interface
+    (smithy-interface
+     (let ((http-header-slots (http-header-slots interface)))
+       (mappend (lambda (slot)
+                  (when (slot-boundp interface (c2mop:slot-definition-name slot))
+                    (let ((value
+                            (slot-value interface (c2mop:slot-definition-name slot))))
+                      (cond
+                        ((member-http-prefix-headers slot)
+                         (check-type value assoc-utils:alist)
+                         (let ((header-prefix (member-http-prefix-headers slot)))
+                           (mapcar (lambda (kv)
+                                     (cons (format nil "~(~A~A~)" header-prefix (car kv))
+                                           (cdr kv)))
+                                   value)))
+                        (t
+                         (let* ((value (if (eq (member-smithy-type slot) 'type:enum)
+                                           (enum-value (member-target-type slot) value)
+                                           value))
+                                (value (util:to-string value (member-smithy-type slot))))
+                           (when value
+                             (list
+                              (cons (member-http-header slot)
+                                    (typecase value
+                                      (cons (format nil "~{~A~^, ~}" value))
+                                      (otherwise
+                                       value)))))))))))
+                http-header-slots)))
+    (smithy-structure nil)))
 
 (defun interface-streaming-p (interface)
   (let* ((metaclass (etypecase interface
-                     (smithy-structure (class-of interface))
-                     (smithy-structure-metaclass interface)))
+                     (smithy-interface (class-of interface))
+                     (smithy-interface-metaclass interface)
+                     ((or smithy-structure
+                          smithy-structure-metaclass)
+                      (return-from interface-streaming-p nil))))
          (payload-slot (find-if #'member-http-payload
                                 (c2mop:class-direct-slots metaclass))))
     (and payload-slot
@@ -496,8 +522,14 @@ The map's values must be strings or lists of strings."
 
 (defun http-payload-slots (interface)
   (let ((metaclass (etypecase interface
-                     (smithy-structure (class-of interface))
-                     (smithy-structure-metaclass interface))))
+                     (smithy-interface (class-of interface))
+                     (smithy-interface-metaclass interface)
+                     (smithy-structure
+                      (return-from http-payload-slots
+                        (c2mop:class-direct-slots (class-of interface))))
+                     (smithy-structure-metaclass
+                      (return-from http-payload-slots
+                        (c2mop:class-direct-slots interface))))))
     (or (find-if #'member-http-payload
                  (c2mop:class-direct-slots metaclass))
         (remove-if (etypecase interface

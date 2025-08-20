@@ -16,5 +16,6 @@
     (yason:parse input)))
 
 (defun encode (data)
-  (with-output-to-string (s)
-    (yason:encode-alist data s)))
+  (let ((yason:*list-encoder* #'yason:encode-alist))
+    (yason:with-output-to-string* (:indent 4)
+      (yason:encode-alist data))))

@@ -6,6 +6,8 @@
                 #:mappend
                 #:starts-with-subseq
                 #:hash-table-alist)
+  (:import-from #:assoc-utils
+                #:aget)
   (:local-nicknames
    (#:shape #:smithy/sdk/shapes)
    (#:operation #:smithy/sdk/operation)
@@ -56,37 +58,42 @@
 (defgeneric make-request-with-protocol (protocol service operation input)
   (:method (protocol service operation input)
     ;; http endpoint may contain queries
-    (let ((path-uri (and (operation:operation-uri operation)
-                         (quri:uri (util:apply-uri-pattern (operation:operation-uri operation)
-                                                           (and input
-                                                                (shape:http-label-values input)))))))
+    (let* ((path-uri (and (operation:operation-uri operation)
+                          (quri:uri (util:apply-uri-pattern (operation:operation-uri operation)
+                                                            (and input
+                                                                 (shape:http-label-values input))))))
+           (headers (and input
+                         (append
+                          (additional-headers protocol service operation input)
+                          (shape:http-header-values input))))
+           (payload (encode-payload
+                     protocol
+                     (aget headers :content-type)
+                     (and input
+                          (serialize-input protocol
+                                           service
+                                           operation
+                                           input)))))
       (http:make-request
        :service-name (service:service-name service)
        :method (operation:operation-method operation)
        :host-prefix (operation:operation-host-prefix operation
                                                      (and input
-                                                          (shape:http-label-values input)))
+                                                          (shape:host-label-values input)))
        :path-info (if path-uri
                       (quri:uri-path path-uri)
                       "/")
        :query (append (and path-uri
                            (quri:uri-query-params path-uri))
                       (shape:http-query-values input))
-       :headers (and input
-                     (append
-                      (additional-headers protocol service operation input)
-                      (shape:http-header-values input)))
-       :payload (encode-payload
-                 protocol
-                 (and input
-                      (serialize-input protocol
-                                       service
-                                       operation
-                                       input)))))))
+       :headers (append headers
+                        (and payload
+                             `((:content-length . ,(length payload)))))
+       :payload payload))))
 
 (defgeneric decode-payload (protocol content-type payload))
 
-(defgeneric encode-payload (protocol payload))
+(defgeneric encode-payload (protocol content-type payload))
 
 (defgeneric find-error-shape (protocol operation status headers parsed-payload)
   (:method (protocol operation status headers parsed-payload)

@@ -111,8 +111,16 @@
   (declare (ignore service operation input))
   '((:content-type . "application/json")))
 
-(defmethod encode-payload ((json json) payload)
-  (json:encode payload))
+(defmethod encode-payload ((json json) content-type payload)
+  (cond
+    ((equal content-type "application/json")
+     (if payload
+         (json:encode payload)
+         "{}"))
+    (content-type
+     (or payload ""))
+    (t
+     nil)))
 
 (defmethod parse-payload-as-json (payload)
   (json:parse

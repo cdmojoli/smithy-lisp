@@ -192,7 +192,8 @@
                             :namespace uri
                             :prefix prefix)))))
 
-(defmethod encode-payload ((xml xml) payload)
+(defmethod encode-payload ((xml xml) content-type payload)
+  (declare (ignore content-type))
   (macrolet ((make-element (parent child)
                `(plump:make-element ,parent
                                     ,child
