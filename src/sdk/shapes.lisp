@@ -7,6 +7,7 @@
                 #:mappend
                 #:ensure-car
                 #:ensure-list
+                #:conjoin
                 #:disjoin)
   (:import-from #:assoc-utils)
   (:local-nicknames
@@ -382,7 +383,7 @@
 (defun interface-slots (interface-class)
   (let ((superclasses
           (remove-if (lambda (super)
-                       (member (class-name super) '(smithy-input smithy-output smithy-structure)
+                       (member (class-name super) '(smithy-input smithy-output smithy-interface smithy-structure)
                                :test 'eq))
                      (c2mop:class-direct-superclasses interface-class))))
     (append (c2mop:class-direct-slots interface-class)
@@ -400,7 +401,9 @@
                 (member-name slot)
                 (slot-value input (c2mop:slot-definition-name slot))))
              (remove-if-not
-              #'input-member-http-label
+              (conjoin (lambda (slot)
+                         (typep slot 'input-member-class))
+                       #'input-member-http-label)
               (interface-slots (class-of input)))))
     (smithy-structure nil)))
 
@@ -415,7 +418,9 @@
                 (member-name slot)
                 (slot-value input (c2mop:slot-definition-name slot))))
              (remove-if-not
-              #'input-member-host-label
+              (conjoin (lambda (slot)
+                         (typep slot 'input-member-class))
+                       #'input-member-host-label)
               (interface-slots (class-of input)))))
     (smithy-structure nil)))
 
@@ -432,9 +437,13 @@ The map's values must be strings or lists of strings."
   (etypecase interface
     (smithy-input
      (let* ((slots (interface-slots (class-of interface)))
-            (http-query-params-slot (find-if #'input-member-http-query-params
+            (http-query-params-slot (find-if (conjoin (lambda (slot)
+                                                        (typep slot 'input-member-class))
+                                                      #'input-member-http-query-params)
                                              slots))
-            (http-query-slots (remove-if-not #'input-member-http-query
+            (http-query-slots (remove-if-not (conjoin (lambda (slot)
+                                                        (typep slot 'input-member-class))
+                                                      #'input-member-http-query)
                                              slots)))
        (append
         (and http-query-params-slot
@@ -475,7 +484,9 @@ The map's values must be strings or lists of strings."
                           smithy-structure-metaclass)
                       (return-from http-header-slots nil)))))
     (remove-if-not (disjoin #'member-http-prefix-headers #'member-http-header)
-                   (interface-slots metaclass))))
+                   (remove-if-not (lambda (slot)
+                                    (typep slot 'interface-member-class))
+                                  (interface-slots metaclass)))))
 
 (defun http-header-values (interface)
   (etypecase interface
@@ -534,16 +545,23 @@ The map's values must be strings or lists of strings."
                  (c2mop:class-direct-slots metaclass))
         (remove-if (etypecase interface
                      (smithy-input
-                      (disjoin #'input-member-http-label
-                               #'input-member-http-query
-                               #'input-member-http-query-params
-                               #'input-member-host-label
-                               #'member-http-prefix-headers
-                               #'member-http-header))
+                      (disjoin
+                       (conjoin
+                        (lambda (slot)
+                          (typep slot 'input-member-class))
+                        (disjoin
+                         #'input-member-http-label
+                         #'input-member-http-query
+                         #'input-member-http-query-params
+                         #'input-member-host-label))
+                       #'member-http-prefix-headers
+                       #'member-http-header))
                      (smithy-output-metaclass
                       (disjoin #'member-http-prefix-headers
                                #'member-http-header))
                      (smithy-structure
                       (disjoin #'member-http-prefix-headers
                                #'member-http-header)))
-                   (interface-slots metaclass)))))
+                   (remove-if-not (lambda (slot)
+                                    (typep slot 'interface-member-class))
+                                  (interface-slots metaclass))))))
