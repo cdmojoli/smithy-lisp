@@ -114,9 +114,7 @@
 (defmethod encode-payload ((json json) content-type payload)
   (cond
     ((equal content-type "application/json")
-     (if payload
-         (json:encode payload)
-         "{}"))
+     (json:encode payload))
     (content-type
      (or payload ""))
     (t

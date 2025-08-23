@@ -17,5 +17,10 @@
 
 (defun encode (data)
   (let ((yason:*list-encoder* #'yason:encode-alist))
-    (yason:with-output-to-string* (:indent 4)
-      (yason:encode-alist data))))
+    (yason:with-output-to-string* ()
+      (etypecase data
+        (null "{}")
+        (cons
+         (yason:encode-alist data))
+        (string
+         (yason:encode data))))))
