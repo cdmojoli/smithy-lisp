@@ -17,6 +17,11 @@
            #:operation-method
            #:operation-uri
            #:operation-code
+           #:operation-checksum-required
+           #:operation-request-checksum-algorithm-member
+           #:operation-request-checksum-required
+           #:operation-request-checksum-validation-mode-member
+           #:operation-response-checksum-algorithms
            #:operation-host-prefix
            #:operation-request-tests
            #:operation-response-tests))
@@ -51,15 +56,20 @@
          :initform 200
          :reader operation-code)
    (checksum-required :initarg :checksum-required
-                      :initform nil)
-   (request-algorithm-member :initarg :request-algorithm-member
-                             :initform nil)
+                      :initform nil
+                      :reader operation-checksum-required)
+   (request-checksum-algorithm-member :initarg :request-checksum-algorithm-member
+                                      :initform nil
+                                      :reader operation-request-checksum-algorithm-member)
    (request-checksum-required :initarg :request-checksum-required
-                              :initform nil)
-   (request-validation-mode-member :initarg :request-validation-mode-member
-                                   :initform nil)
-   (response-algorithms :initarg :response-algorithms
-                        :initform nil)
+                              :initform nil
+                              :reader operation-request-checksum-required)
+   (request-checksum-validation-mode-member :initarg :request-checksum-validation-mode-member
+                                            :initform nil
+                                            :reader operation-request-checksum-validation-mode-member)
+   (response-checksum-algorithms :initarg :response-checksum-algorithms
+                                 :initform nil
+                                 :reader operation-response-checksum-algorithms)
    (endpoint-host-prefix :initarg :endpoint-host-prefix
                          :initform nil)
    (request-tests :initarg :request-tests
@@ -110,10 +120,10 @@
                             :uri ,uri
                             :code ,code
                             :checksum-required ,checksum-required
-                            :request-algorithm-member ,request-algorithm-member
+                            :request-checksum-algorithm-member ,request-algorithm-member
                             :request-checksum-required ,request-checksum-required
-                            :request-validation-mode-member ,request-validation-mode-member
-                            :response-algorithms ,response-algorithms
+                            :request-checksum-validation-mode-member ,request-validation-mode-member
+                            :response-checksum-algorithms ,response-algorithms
                             :endpoint-host-prefix ,endpoint-host-prefix
                             :request-tests ',request-tests
                             :response-tests ',response-tests))

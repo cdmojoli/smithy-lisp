@@ -60,12 +60,14 @@
                "local-time"
                "yason"
                "plump"
+               "ironclad/digests"
                "cl-base64"
                "assoc-utils")
   :pathname "src"
   :serial t
   :components
   ((:file "json")
+   (:file "checksum")
    (:module "sdk-subpackages"
     :pathname "sdk"
     :components

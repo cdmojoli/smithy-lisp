@@ -13,7 +13,8 @@
    (#:operation #:smithy/sdk/operation)
    (#:service #:smithy/sdk/service)
    (#:util #:smithy/sdk/utils)
-   (#:http #:smithy/sdk/http))
+   (#:http #:smithy/sdk/http)
+   (#:checksum #:smithy/checksum))
   (:export #:protocol
            #:protocol-metaclass
            #:find-protocol
@@ -88,7 +89,10 @@
                       (shape:http-query-values input))
        :headers (append headers
                         (and payload
-                             `((:content-length . ,(length payload)))))
+                             `((:content-length . ,(length payload))
+                               ,@(and (or (operation:operation-checksum-required operation)
+                                          (operation:operation-request-checksum-required operation))
+                                      `((:content-md5 . ,(checksum:content-md5 payload)))))))
        :payload payload))))
 
 (defgeneric decode-payload (protocol content-type payload))
