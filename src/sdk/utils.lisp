@@ -28,6 +28,7 @@
                                      (value
                                        (etypecase value
                                          (string value)
+                                         (float (format nil "~F" value))
                                          (number (write-to-string value)))))
                                 (if greedy
                                     (format nil "~{~A~^/~}"

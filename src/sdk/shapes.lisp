@@ -399,7 +399,17 @@
                         :label-name (c2mop:slot-definition-name slot)))
                (cons
                 (member-name slot)
-                (slot-value input (c2mop:slot-definition-name slot))))
+                (let ((value (slot-value input (c2mop:slot-definition-name slot))))
+                  ;; https://smithy.io/2.0/spec/http-bindings.html#id8
+                  (case (member-smithy-type slot)
+                    (type:boolean
+                     (if value "true" "false"))
+                    (type:timestamp
+                     (local-time:format-timestring nil (local-time:unix-to-timestamp value)
+                                                   :format '((:year 4) #\- (:month 2) #\- (:day 2) #\T (:hour 2) #\: (:min 2) #\: (:sec 2) :gmt-offset-or-z)
+                                                   :timezone local-time:+gmt-zone+))
+                    (otherwise
+                     value)))))
              (remove-if-not
               (conjoin (lambda (slot)
                          (typep slot 'input-member-class))
