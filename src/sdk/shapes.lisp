@@ -552,8 +552,7 @@ The map's values must be strings or lists of strings."
                         (disjoin
                          #'input-member-http-label
                          #'input-member-http-query
-                         #'input-member-http-query-params
-                         #'input-member-host-label))
+                         #'input-member-http-query-params))
                        #'member-http-prefix-headers
                        #'member-http-header))
                      (smithy-output-metaclass
