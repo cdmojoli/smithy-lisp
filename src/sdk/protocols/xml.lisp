@@ -118,18 +118,20 @@
         (let ((smithy-type (shape:member-smithy-type slot)))
           (case (ensure-car smithy-type)
             (type:list
-             (make-xml-list xml-tag-name
-                            (map 'list (lambda (member)
-                                         (serialize-data-as xml
-                                                            (second smithy-type)
-                                                            member
-                                                            (shape:member-target-type slot)))
-                                 (slot-value structure (c2mop:slot-definition-name slot)))
-                            :namespace uri
-                            :prefix prefix
-                            :member-xml-name (or (get (shape:member-target-type slot) :member-xml-name)
-                                                 "member")
-                            :flattened-p (shape:member-xml-flattened-p slot)))
+             (let ((member-type (second smithy-type)))
+               (make-xml-list xml-tag-name
+                              (map 'list (lambda (member)
+                                           (serialize-data-as xml
+                                                              (or (get member-type :smithy-type)
+                                                                  member-type)
+                                                              member
+                                                              member-type))
+                                   (slot-value structure (c2mop:slot-definition-name slot)))
+                              :namespace uri
+                              :prefix prefix
+                              :member-xml-name (or (get (shape:member-target-type slot) :member-xml-name)
+                                                   "member")
+                              :flattened-p (shape:member-xml-flattened-p slot))))
             (type:map
              (make-xml-map xml-tag-name
                            (mapcar (lambda (entry)
@@ -166,31 +168,34 @@
   (check-type value shape:smithy-structure)
   (let* ((xml-tag-name (or (shape:xml-name value)
                            (shape:structure-shape-name value)))
-         (slots (shape:structure-slots (class-of value)))
-         (attribute-slots (remove-if-not #'shape:member-xml-attribute-p slots))
-         (body-slots (if attribute-slots
-                         (remove-if #'shape:member-xml-attribute-p slots)
-                         slots))
-         (body (mappend (lambda (slot)
-                          (ensure-list (serialize-xml-member-slot xml value slot)))
-                        body-slots)))
-
-    (when body
-      (destructuring-bind (&key uri prefix) (shape:xml-namespace value)
-        (make-xml-structure xml-tag-name
-                            body
-                            :attributes
-                            (mapcar (lambda (slot)
-                                      (let ((smithy-type (shape:member-smithy-type slot)))
-                                        (cons (or (shape:member-xml-name slot)
-                                                  (shape:member-name slot))
-                                              (serialize-data-as xml
-                                                                 (ensure-car smithy-type)
-                                                                 (slot-value value (c2mop:slot-definition-name slot))
-                                                                 (shape:member-target-type slot)))))
-                                    attribute-slots)
-                            :namespace uri
-                            :prefix prefix)))))
+         (attribute-slots (remove-if-not #'shape:member-xml-attribute-p
+                                         (shape:structure-slots (class-of value))))
+         (body-slots (shape:http-payload-slots value)))
+    (when body-slots
+      (cond
+        ((consp body-slots)
+         (let ((body (mappend (lambda (slot)
+                                (ensure-list (serialize-xml-member-slot xml value slot)))
+                              body-slots)))
+           (destructuring-bind (&key uri prefix) (shape:xml-namespace value)
+             (make-xml-structure xml-tag-name
+                                 body
+                                 :attributes
+                                 (mapcar (lambda (slot)
+                                           (let ((smithy-type (shape:member-smithy-type slot)))
+                                             (cons (or (shape:member-xml-name slot)
+                                                       (shape:member-name slot))
+                                                   (serialize-data-as xml
+                                                                      (ensure-car smithy-type)
+                                                                      (slot-value value (c2mop:slot-definition-name slot))
+                                                                      (shape:member-target-type slot)))))
+                                         attribute-slots)
+                                 :namespace uri
+                                 :prefix prefix))))
+        (t
+         (let ((slot body-slots))
+           (and (slot-boundp value (c2mop:slot-definition-name slot))
+                (slot-value value (c2mop:slot-definition-name slot)))))))))
 
 (defmethod encode-payload ((xml xml) content-type payload)
   (declare (ignore content-type))
@@ -271,7 +276,9 @@
                          (ensure-list (xml-tag-body elem)))
                     node))
                  (string
-                  (plump:make-text-node parent elem)))))
+                  (plump:make-text-node parent elem))
+                 (number
+                  (plump:make-text-node parent (write-to-string elem))))))
       (when payload
         (let ((root (plump:make-root)))
           (to-xml root payload)

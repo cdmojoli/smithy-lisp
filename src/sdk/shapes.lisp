@@ -537,11 +537,15 @@ The map's values must be strings or lists of strings."
            (t
             (warn "Invalid timestamp format: ~A" format)
             value))))
-      (type:enum (enum-value (member-target-type slot) value))
+      (type:enum (or (enum-value (member-target-type slot) value)
+                     (progn
+                       (warn "Invalid enum for ~A: ~S" (member-target-type slot) value)
+                       value)))
       (type:list
-       (map 'list (lambda (v)
-                    (serialize-header-value slot v (second type)))
-            value))
+       (format nil "~{~A~^, ~}"
+               (map 'list (lambda (v)
+                            (serialize-header-value slot v (second type)))
+                    value)))
       (type:string
        (if (position-if (lambda (char)
                           (or (char= #\, char)
@@ -572,12 +576,7 @@ The map's values must be strings or lists of strings."
                          (let ((value (serialize-header-value slot value)))
                            (when value
                              (list
-                              (cons (member-http-header slot)
-                                    (typecase value
-                                      (cons
-                                       (format nil "~{~A~^, ~}" value))
-                                      (otherwise
-                                       value)))))))))))
+                              (cons (member-http-header slot) value)))))))))
                 http-header-slots)))
     (smithy-structure nil)))
 
@@ -616,13 +615,16 @@ The map's values must be strings or lists of strings."
                          #'input-member-http-query
                          #'input-member-http-query-params))
                        #'member-http-prefix-headers
-                       #'member-http-header))
+                       #'member-http-header
+                       #'member-xml-attribute-p))
                      (smithy-output-metaclass
                       (disjoin #'member-http-prefix-headers
-                               #'member-http-header))
+                               #'member-http-header
+                               #'member-xml-attribute-p))
                      (smithy-structure
                       (disjoin #'member-http-prefix-headers
-                               #'member-http-header)))
+                               #'member-http-header
+                               #'member-xml-attribute-p)))
                    (remove-if-not (lambda (slot)
                                     (typep slot 'interface-member-class))
                                   (interface-slots metaclass))))))
