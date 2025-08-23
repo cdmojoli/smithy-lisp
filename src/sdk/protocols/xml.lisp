@@ -119,12 +119,12 @@
           (case (ensure-car smithy-type)
             (type:list
              (make-xml-list xml-tag-name
-                            (mapcar (lambda (member)
-                                      (serialize-data-as xml
-                                                         (second smithy-type)
-                                                         member
-                                                         (shape:member-target-type slot)))
-                                    (slot-value structure (c2mop:slot-definition-name slot)))
+                            (map 'list (lambda (member)
+                                         (serialize-data-as xml
+                                                            (second smithy-type)
+                                                            member
+                                                            (shape:member-target-type slot)))
+                                 (slot-value structure (c2mop:slot-definition-name slot)))
                             :namespace uri
                             :prefix prefix
                             :member-xml-name (or (get (shape:member-target-type slot) :member-xml-name)
