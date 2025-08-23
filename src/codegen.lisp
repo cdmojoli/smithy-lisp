@@ -30,7 +30,9 @@
      ,@(and (trait:media-type shape)
             `(:media-type ,(trait:media-type shape)))
      ,@(and (trait:xml-namespace shape)
-            `(:xml-namespace ',(convert-xml-namespace-trait (trait:xml-namespace shape))))))
+            `(:xml-namespace ',(convert-xml-namespace-trait (trait:xml-namespace shape))))
+     ,@(and (trait:timestamp-format shape)
+            `(:timestamp-format ,(trait:timestamp-format shape)))))
 
 (defmethod codegen-shape (shape-id (shape shape:list))
   (let* ((ref (shape:list-member shape))

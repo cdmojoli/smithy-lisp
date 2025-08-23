@@ -62,7 +62,7 @@
            #:member-http-prefix-headers))
 (in-package #:smithy/sdk/shapes)
 
-(defmacro define-type (name smithy-type &key streaming media-type xml-namespace)
+(defmacro define-type (name smithy-type &key streaming media-type xml-namespace timestamp-format)
   (let ((lisp-type (type:lisp-type smithy-type)))
     `(eval-when (:compile-toplevel :load-toplevel :execute)
        (deftype ,name () ',lisp-type)
@@ -72,7 +72,9 @@
        ,@(when streaming
            `((setf (get ',name :streaming) t)))
        ,@(when xml-namespace
-           `((setf (get ',name :xml-namespace) ,xml-namespace))))))
+           `((setf (get ',name :xml-namespace) ,xml-namespace)))
+       ,@(when timestamp-format
+           `((setf (get ',name :timestamp-format) ,timestamp-format))))))
 
 (defmacro define-list (name &key member xml-name xml-namespace)
   (multiple-value-bind (member-type member-xml-name)
@@ -190,7 +192,11 @@
                   :accessor member-xml-namespace)
    (timestamp-format :initarg :timestamp-format
                      :initform nil
-                     :accessor member-timestamp-format)))
+                     :reader %member-timestamp-format)))
+
+(defun member-timestamp-format (slot)
+  (or (%member-timestamp-format slot)
+      (get (member-target-type slot) :timestamp-format)))
 
 (defmethod initialize-instance ((member structure-member-class) &rest args
                                 &key name initargs initform required
@@ -405,9 +411,21 @@
                     (type:boolean
                      (if value "true" "false"))
                     (type:timestamp
-                     (local-time:format-timestring nil (local-time:unix-to-timestamp value)
-                                                   :format '((:year 4) #\- (:month 2) #\- (:day 2) #\T (:hour 2) #\: (:min 2) #\: (:sec 2) :gmt-offset-or-z)
-                                                   :timezone local-time:+gmt-zone+))
+                     (let ((format (or (member-timestamp-format slot) "date-time")))
+                       (cond
+                         ((string= format "date-time")
+                          (local-time:format-timestring nil (local-time:unix-to-timestamp value)
+                                                        :format '((:year 4) #\- (:month 2) #\- (:day 2) #\T (:hour 2) #\: (:min 2) #\: (:sec 2) :gmt-offset-or-z)
+                                                        :timezone local-time:+gmt-zone+))
+                         ((string= format "http-date")
+                          (local-time:format-timestring nil (local-time:unix-to-timestamp value)
+                                                        :format '(:short-weekday ", " (:day 2) #\Space :short-month #\Space (:year 4) #\Space (:hour 2) #\: (:min 2) #\: (:sec 2) #\Space "GMT")
+                                                        :timezone local-time:+gmt-zone+))
+                         ((string= format "epoch-seconds")
+                          value)
+                         (t
+                          (warn "Invalid timestamp format: ~A" format)
+                          value))))
                     (otherwise
                      value)))))
              (remove-if-not
