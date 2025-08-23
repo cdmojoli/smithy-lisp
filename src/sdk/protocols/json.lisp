@@ -48,17 +48,43 @@
     (string value)
     (symbol (symbol-value value))))
 
-(define-serialize-rule (json type:timestamp) (value)
-  (etypecase value
-    ((integer 0) value)
-    (local-time:timestamp (local-time:timestamp-to-unix value))
-    (string (local-time:timestamp-to-unix (local-time:parse-timestring value)))))
+(defvar *timestamp-format* "epoch-seconds")
+
+(define-serialize-rule (json type:timestamp) (value subtype)
+  (let ((timestamp
+          (etypecase value
+            ((integer 0)
+             (local-time:unix-to-timestamp value))
+            (local-time:timestamp
+             value)
+            (string (local-time:parse-timestring value))))
+        (format
+          (or (get subtype :timestamp-format) *timestamp-format*)))
+    (cond
+      ((string= format "date-time")
+       (local-time:format-timestring nil timestamp
+                                     :format '((:year 4) #\- (:month 2) #\- (:day 2) #\T (:hour 2) #\: (:min 2) #\: (:sec 2) :gmt-offset-or-z)
+                                     :timezone local-time:+gmt-zone+))
+      ((string= format "http-date")
+       (local-time:format-timestring nil timestamp
+                                     :format '(:short-weekday ", " (:day 2) #\Space :short-month #\Space (:year 4) #\Space (:hour 2) #\: (:min 2) #\: (:sec 2) #\Space "GMT")
+                                     :timezone local-time:+gmt-zone+))
+      ((string= format "epoch-seconds")
+       (local-time:timestamp-to-unix timestamp)))))
 
 (define-serialize-rule (json type:document) (value)
   value)
 
-(define-serialize-rule (json type:list) (value)
-  (coerce value 'vector))
+(defmethod serialize-data-as ((json json) (smithy-type (eql 'type:list)) value &optional subtype)
+  (let* ((member-type (second (or (get subtype :smithy-type)
+                                  subtype)))
+         (smithy-type (or (get member-type :smithy-type)
+                          member-type)))
+    (assert member-type)
+    (map 'vector
+         (lambda (v)
+           (serialize-data-as json (ensure-car smithy-type) v member-type))
+         value)))
 
 (define-serialize-rule (json type:map) (value)
   (check-type value list)
@@ -73,10 +99,12 @@
     (list
      (cons (or (shape:member-json-name slot)
                (shape:member-name slot))
-           (serialize-data-as json
-                              (ensure-car (shape:member-smithy-type slot))
-                              (slot-value structure (c2mop:slot-definition-name slot))
-                              (shape:member-target-type slot))))))
+           (let ((*timestamp-format* (or (shape:member-timestamp-format slot)
+                                         *timestamp-format*)))
+             (serialize-data-as json
+                                (ensure-car (shape:member-smithy-type slot))
+                                (slot-value structure (c2mop:slot-definition-name slot))
+                                (shape:member-target-type slot)))))))
 
 (define-serialize-rule ((json json) shape:smithy-structure) (value)
   (check-type value shape:smithy-structure)
