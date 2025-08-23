@@ -44,9 +44,9 @@
          "true"
          "false"))
     ((eq (ensure-car smithy-type) 'type:list)
-     (mapcar (lambda (el)
-               (to-string el (second smithy-type)))
-             value))
+     (map 'list (lambda (el)
+                  (to-string el (second smithy-type)))
+          value))
     ((eq (ensure-car smithy-type) 'type:map)
      (error "Map can't be converted into a string"))
     (t

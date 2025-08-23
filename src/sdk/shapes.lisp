@@ -516,6 +516,42 @@ The map's values must be strings or lists of strings."
                                     (typep slot 'interface-member-class))
                                   (interface-slots metaclass)))))
 
+(defun serialize-header-value (slot value &optional type)
+  (let ((type (or type (member-smithy-type slot))))
+    (case (ensure-car type)
+      (type:boolean
+       (if value "true" "false"))
+      (type:timestamp
+       (let ((format (or (member-timestamp-format slot) "http-date")))
+         (cond
+           ((string= format "date-time")
+            (local-time:format-timestring nil (local-time:unix-to-timestamp value)
+                                          :format '((:year 4) #\- (:month 2) #\- (:day 2) #\T (:hour 2) #\: (:min 2) #\: (:sec 2) :gmt-offset-or-z)
+                                          :timezone local-time:+gmt-zone+))
+           ((string= format "http-date")
+            (local-time:format-timestring nil (local-time:unix-to-timestamp value)
+                                          :format '(:short-weekday ", " (:day 2) #\Space :short-month #\Space (:year 4) #\Space (:hour 2) #\: (:min 2) #\: (:sec 2) #\Space "GMT")
+                                          :timezone local-time:+gmt-zone+))
+           ((string= format "epoch-seconds")
+            value)
+           (t
+            (warn "Invalid timestamp format: ~A" format)
+            value))))
+      (type:enum (enum-value (member-target-type slot) value))
+      (type:list
+       (map 'list (lambda (v)
+                    (serialize-header-value slot v (second type)))
+            value))
+      (type:string
+       (if (position-if (lambda (char)
+                          (or (char= #\, char)
+                              (char= #\" char)))
+                        value)
+           (prin1-to-string value)
+           value))
+      (otherwise
+       (util:to-string value type)))))
+
 (defun http-header-values (interface)
   (etypecase interface
     (smithy-interface
@@ -533,15 +569,13 @@ The map's values must be strings or lists of strings."
                                            (cdr kv)))
                                    value)))
                         (t
-                         (let* ((value (if (eq (member-smithy-type slot) 'type:enum)
-                                           (enum-value (member-target-type slot) value)
-                                           value))
-                                (value (util:to-string value (member-smithy-type slot))))
+                         (let ((value (serialize-header-value slot value)))
                            (when value
                              (list
                               (cons (member-http-header slot)
                                     (typecase value
-                                      (cons (format nil "~{~A~^, ~}" value))
+                                      (cons
+                                       (format nil "~{~A~^, ~}" value))
                                       (otherwise
                                        value)))))))))))
                 http-header-slots)))
