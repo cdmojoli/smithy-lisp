@@ -607,16 +607,20 @@ The map's values must be strings or lists of strings."
         (remove-if (etypecase interface
                      (smithy-input
                       (disjoin
+                       #'member-xml-attribute-p
                        (conjoin
                         (lambda (slot)
-                          (typep slot 'input-member-class))
+                          (typep slot 'interface-member-class))
                         (disjoin
-                         #'input-member-http-label
-                         #'input-member-http-query
-                         #'input-member-http-query-params))
-                       #'member-http-prefix-headers
-                       #'member-http-header
-                       #'member-xml-attribute-p))
+                         (conjoin
+                          (lambda (slot)
+                            (typep slot 'input-member-class))
+                          (disjoin
+                           #'input-member-http-label
+                           #'input-member-http-query
+                           #'input-member-http-query-params))
+                         #'member-http-prefix-headers
+                         #'member-http-header))))
                      (smithy-output-metaclass
                       (disjoin #'member-http-prefix-headers
                                #'member-http-header
@@ -625,6 +629,4 @@ The map's values must be strings or lists of strings."
                       (disjoin #'member-http-prefix-headers
                                #'member-http-header
                                #'member-xml-attribute-p)))
-                   (remove-if-not (lambda (slot)
-                                    (typep slot 'interface-member-class))
-                                  (interface-slots metaclass))))))
+                   (interface-slots metaclass)))))

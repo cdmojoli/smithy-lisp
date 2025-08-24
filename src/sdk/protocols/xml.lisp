@@ -193,23 +193,25 @@
                                  :namespace uri
                                  :prefix prefix))))
         (t
+         (when attribute-slots
+           (warn "XML attributes are ignores as there's a single payload slot."))
          (let ((slot body-slots))
            (and (slot-boundp value (c2mop:slot-definition-name slot))
                 (slot-value value (c2mop:slot-definition-name slot)))))))))
 
 (defmethod encode-payload ((xml xml) content-type payload)
   (declare (ignore content-type))
-  (macrolet ((make-element (parent child)
+  (macrolet ((make-element (parent child elem)
                `(plump:make-element ,parent
                                     ,child
                                     :attributes
                                     (alist-hash-table
                                      (append
-                                      (xml-tag-attributes payload)
-                                      (when (xml-tag-namespace payload)
+                                      (xml-tag-attributes ,elem)
+                                      (when (xml-tag-namespace ,elem)
                                         (cons (format nil "xmlns~@[:~A~]"
-                                                      (xml-tag-prefix payload))
-                                              (xml-tag-namespace payload))))))))
+                                                      (xml-tag-prefix ,elem))
+                                              (xml-tag-namespace ,elem))))))))
     (labels ((to-xml (parent elem)
                (etypecase elem
                  (xml-list
@@ -217,12 +219,14 @@
                     ((xml-list-flattened-p elem)
                      (map nil (lambda (child)
                                 (let ((node (make-element parent
-                                                          (xml-tag-name elem))))
+                                                          (xml-tag-name elem)
+                                                          elem)))
                                   (to-xml node child)))
                           (xml-tag-body elem)))
                     (t
                      (let ((node (make-element parent
-                                               (xml-tag-name elem))))
+                                               (xml-tag-name elem)
+                                               elem)))
                        (map nil (lambda (child)
                                   (let ((node
                                             (plump:make-element node
@@ -236,7 +240,8 @@
                                 (destructuring-bind (key . value) key-value
                                   (let* ((node
                                              (make-element parent
-                                                           (xml-tag-name elem)))
+                                                           (xml-tag-name elem)
+                                                           elem))
                                          (key-elem
                                            (plump:make-element node
                                                                (xml-map-key-xml-name elem)))
@@ -249,7 +254,8 @@
                     (t
                      (let ((node
                                (make-element parent
-                                             (xml-tag-name elem))))
+                                             (xml-tag-name elem)
+                                             elem)))
                        (map nil (lambda (key-value)
                                   (let* ((entry (plump:make-element node "entry"))
                                          (key-elem (plump:make-element entry
@@ -262,14 +268,16 @@
                  (xml-structure
                   (let ((node
                             (make-element parent
-                                          (xml-tag-name elem))))
+                                          (xml-tag-name elem)
+                                          elem)))
                     (map nil (lambda (child)
                                (to-xml node child))
                          (xml-tag-body elem))))
                  (xml-tag
                   (let ((node
                             (make-element parent
-                                          (xml-tag-name elem))))
+                                          (xml-tag-name elem)
+                                          elem)))
                     (map nil
                          (lambda (elem)
                            (to-xml node elem))
