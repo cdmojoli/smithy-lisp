@@ -17,6 +17,7 @@
            #:operation-method
            #:operation-uri
            #:operation-code
+           #:operation-request-compression
            #:operation-checksum-required
            #:operation-request-checksum-algorithm-member
            #:operation-request-checksum-required
@@ -55,6 +56,9 @@
    (code :initarg :code
          :initform 200
          :reader operation-code)
+   (request-compression :initarg :request-compression
+                        :initform nil
+                        :reader operation-request-compression)
    (checksum-required :initarg :checksum-required
                       :initform nil
                       :reader operation-checksum-required)
@@ -95,6 +99,7 @@
 (defmacro define-operation (name &key input output errors
                                    shape-name
                                    method uri code
+                                   request-compression
                                    checksum-required
                                    request-algorithm-member
                                    request-checksum-required
@@ -119,6 +124,7 @@
                             :method ,method
                             :uri ,uri
                             :code ,code
+                            :request-compression ,request-compression
                             :checksum-required ,checksum-required
                             :request-checksum-algorithm-member ,request-algorithm-member
                             :request-checksum-required ,request-checksum-required

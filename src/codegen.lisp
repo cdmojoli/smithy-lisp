@@ -227,6 +227,9 @@
                  :uri ,(trait:http-uri http)
                  ,@(and (trait:http-code http)
                         `(:code ,(trait:http-code http)))))
+       ,@(and (trait:request-compression shape)
+              `(:request-compression ',(smithy/traits/behavior::request-compression-encodings
+                                        (trait:request-compression shape))))
        ,@(and (trait:http-checksum-required shape)
               '(:checksum-required t))
        ,@(and (trait:http-checksum shape)
