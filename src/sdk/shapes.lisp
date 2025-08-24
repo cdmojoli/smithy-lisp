@@ -571,24 +571,36 @@ The map's values must be strings or lists of strings."
   (etypecase interface
     (smithy-interface
      (let ((http-header-slots (http-header-slots interface)))
-       (mappend (lambda (slot)
-                  (when (slot-boundp interface (c2mop:slot-definition-name slot))
-                    (let ((value
-                            (slot-value interface (c2mop:slot-definition-name slot))))
-                      (cond
-                        ((member-http-prefix-headers slot)
-                         (check-type value assoc-utils:alist)
-                         (let ((header-prefix (member-http-prefix-headers slot)))
-                           (mapcar (lambda (kv)
-                                     (cons (format nil "~(~A~A~)" header-prefix (car kv))
-                                           (cdr kv)))
-                                   value)))
-                        (t
-                         (let ((value (serialize-header-value slot value)))
-                           (when value
-                             (list
-                              (cons (member-http-header slot) value)))))))))
-                http-header-slots)))
+       (loop for slot in http-header-slots
+             for value = (and (slot-boundp interface (c2mop:slot-definition-name slot))
+                              (slot-value interface (c2mop:slot-definition-name slot)))
+             if (not (slot-boundp interface (c2mop:slot-definition-name slot)))
+               append nil
+             else
+               if (member-http-prefix-headers slot)
+                 append
+                 (progn
+                   (check-type value assoc-utils:alist)
+                   (let ((header-prefix (member-http-prefix-headers slot)))
+                     (mapcar (lambda (kv)
+                               (cons (format nil "~(~A~A~)" header-prefix (car kv))
+                                     (cdr kv)))
+                             value))) into prefix-headers
+             else
+               append
+               (let ((value (serialize-header-value slot value)))
+                 (when value
+                   (list
+                    (cons (member-http-header slot) value))))
+               into headers
+             finally
+                (return
+                  (let ((header-keys (mapcar #'car headers)))
+                    (nconc headers
+                           (delete-if (lambda (header)
+                                        (member (car header) header-keys
+                                                :test 'equal))
+                                      prefix-headers)))))))
     (smithy-structure nil)))
 
 (defun interface-streaming-p (interface)
