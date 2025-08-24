@@ -644,11 +644,11 @@ The map's values must be strings or lists of strings."
                            #'input-member-http-query-params))
                          #'member-http-prefix-headers
                          #'member-http-header))))
-                     (smithy-output-metaclass
+                     (smithy-interface-metaclass
                       (disjoin #'member-http-prefix-headers
                                #'member-http-header
                                #'member-xml-attribute-p))
-                     (smithy-structure
+                     (smithy-interface
                       (disjoin #'member-http-prefix-headers
                                #'member-http-header
                                #'member-xml-attribute-p)))
