@@ -462,47 +462,58 @@ The map's values must be strings or lists of strings."
            alist))
 
 (defun http-query-values (interface)
-  (etypecase interface
-    (smithy-input
-     (let* ((slots (interface-slots (class-of interface)))
-            (http-query-params-slot (find-if (conjoin (lambda (slot)
-                                                        (typep slot 'input-member-class))
-                                                      #'input-member-http-query-params)
-                                             slots))
-            (http-query-slots (remove-if-not (conjoin (lambda (slot)
-                                                        (typep slot 'input-member-class))
-                                                      #'input-member-http-query)
-                                             slots)))
-       (append
-        (and http-query-params-slot
-             (when (slot-boundp interface (c2mop:slot-definition-name http-query-params-slot))
-               (map->query-params
-                (slot-value interface (c2mop:slot-definition-name http-query-params-slot)))))
-        (mappend (lambda (slot)
-                   (when (slot-boundp interface (c2mop:slot-definition-name slot))
-                     (let* ((value (slot-value interface (c2mop:slot-definition-name slot)))
-                            (value (if (eq (member-smithy-type slot) 'type:enum)
-                                       (typecase value
-                                         (string value)
-                                         (otherwise
-                                          (enum-value (member-target-type slot) value)))
-                                       value))
-                            (value (util:to-string value (member-smithy-type slot))))
-                       (when value
-                         (typecase value
-                           ;; list is a list as map won't come here.
-                           (list
-                            (mapcar (lambda (v)
-                                      (cons
-                                       (input-member-http-query slot)
-                                       v))
-                                    value))
-                           (otherwise
-                            (list (cons
-                                   (input-member-http-query slot)
-                                   value))))))))
-                 http-query-slots))))
-    (smithy-structure nil)))
+  (labels ((serialize-list (member-type values)
+             (map 'list
+                  (lambda (v)
+                    (serialize-value member-type v))
+                  values))
+           (serialize-value (member-type value)
+             (cond
+               ((eq (get member-type :smithy-type) 'type:enum)
+                (or (enum member-type value)
+                    value))
+               (t (util:to-string value member-type))))
+           (serialize (slot value)
+             (case (ensure-car (member-smithy-type slot))
+               (type:list (serialize-list (second (member-smithy-type slot)) value))
+               (type:map value)
+               (otherwise
+                (serialize-value (member-target-type slot) value)))))
+    (etypecase interface
+      (smithy-input
+       (let* ((slots (interface-slots (class-of interface)))
+              (http-query-params-slot (find-if (conjoin (lambda (slot)
+                                                          (typep slot 'input-member-class))
+                                                        #'input-member-http-query-params)
+                                               slots))
+              (http-query-slots (remove-if-not (conjoin (lambda (slot)
+                                                          (typep slot 'input-member-class))
+                                                        #'input-member-http-query)
+                                               slots)))
+         (append
+          (and http-query-params-slot
+               (when (slot-boundp interface (c2mop:slot-definition-name http-query-params-slot))
+                 (map->query-params
+                  (slot-value interface (c2mop:slot-definition-name http-query-params-slot)))))
+          (mappend (lambda (slot)
+                     (when (slot-boundp interface (c2mop:slot-definition-name slot))
+                       (let* ((value (slot-value interface (c2mop:slot-definition-name slot)))
+                              (value (serialize slot value)))
+                         (when value
+                           (typecase value
+                             ;; list is a list as map won't come here.
+                             (list
+                              (mapcar (lambda (v)
+                                        (cons
+                                         (input-member-http-query slot)
+                                         v))
+                                      value))
+                             (otherwise
+                              (list (cons
+                                     (input-member-http-query slot)
+                                     value))))))))
+                   http-query-slots))))
+      (smithy-structure nil))))
 
 (defun http-header-slots (interface)
   (let ((metaclass (etypecase interface
