@@ -5,7 +5,8 @@
                 #:with-gensyms
                 #:mappend
                 #:starts-with-subseq
-                #:hash-table-alist)
+                #:hash-table-alist
+                #:compose)
   (:import-from #:assoc-utils
                 #:aget)
   (:local-nicknames
@@ -63,37 +64,54 @@
                           (quri:uri (util:apply-uri-pattern (operation:operation-uri operation)
                                                             (and input
                                                                  (shape:http-label-values input))))))
-           (headers (and input
-                         (append
-                          (additional-headers protocol service operation input)
-                          (shape:http-header-values input))))
-           (payload (encode-payload
-                     protocol
-                     (aget headers :content-type)
-                     (and input
-                          (serialize-input protocol
-                                           service
-                                           operation
-                                           input)))))
-      (http:make-request
-       :service-name (service:service-name service)
-       :method (operation:operation-method operation)
-       :host-prefix (operation:operation-host-prefix operation
-                                                     (and input
-                                                          (shape:host-label-values input)))
-       :path-info (if path-uri
-                      (quri:uri-path path-uri)
-                      "/")
-       :query (append (and path-uri
-                           (quri:uri-query-params path-uri))
-                      (shape:http-query-values input))
-       :headers (append headers
-                        (and payload
-                             `((:content-length . ,(length payload))
-                               ,@(and (or (operation:operation-checksum-required operation)
-                                          (operation:operation-request-checksum-required operation))
-                                      `((:content-md5 . ,(checksum:content-md5 payload)))))))
-       :payload payload))))
+           (headers
+             (and input
+                  (shape:http-header-values input)))
+           (additional-headers
+             (and input
+                  (additional-headers protocol service operation input))))
+      (when (find "content-type"
+                  headers
+                  :test #'string=
+                  :key (compose #'string-downcase #'car))
+        (setf additional-headers
+              (remove "content-type"
+                      headers
+                      :test #'string=
+                      :key (compose #'string-downcase #'car))))
+      (let* ((headers (append additional-headers
+                              headers))
+             (content-type (cdr
+                            (assoc "content-type" headers
+                                   :test #'string=
+                                   :key #'string-downcase)))
+             (payload (encode-payload
+                       protocol
+                       content-type
+                       (and input
+                            (serialize-input protocol
+                                             service
+                                             operation
+                                             input)))))
+        (http:make-request
+         :service-name (service:service-name service)
+         :method (operation:operation-method operation)
+         :host-prefix (operation:operation-host-prefix operation
+                                                       (and input
+                                                            (shape:host-label-values input)))
+         :path-info (if path-uri
+                        (quri:uri-path path-uri)
+                        "/")
+         :query (append (and path-uri
+                             (quri:uri-query-params path-uri))
+                        (shape:http-query-values input))
+         :headers (append headers
+                          (and payload
+                               `((:content-length . ,(length payload))
+                                 ,@(and (or (operation:operation-checksum-required operation)
+                                            (operation:operation-request-checksum-required operation))
+                                        `((:content-md5 . ,(checksum:content-md5 payload)))))))
+         :payload payload)))))
 
 (defgeneric decode-payload (protocol content-type payload))
 
