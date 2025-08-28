@@ -461,59 +461,123 @@ The map's values must be strings or lists of strings."
                  (list kv)))
            alist))
 
+(defun serialize-slot-value (slot value)
+  (let ((*timestamp-format* "http-date")
+        (*quote-string* nil))
+    (declare (special *timestamp-format*
+                      *quote-string*))
+    (labels ((serialize-list (member-type values)
+               (let ((*quote-string* t))
+                 (declare (special *quote-string*))
+                 (map 'vector
+                      (lambda (v)
+                        (serialize-value member-type v))
+                      values)))
+             (serialize-map (key-type value-type value)
+               (mapcar (lambda (kv)
+                         (cons
+                          (serialize-value key-type (car kv))
+                          (serialize-value value-type (cdr kv))))
+                       value))
+             (serialize-enum (enum-type value)
+               (or (enum-value enum-type value)
+                   (error "Invalid enum for ~A: ~S" enum-type value)))
+             (serialize-value (member-type value)
+               (if (eq (get member-type :smithy-type) 'type:enum)
+                   (serialize-enum member-type value)
+                   (serialize-simple-value (or (get member-type :smithy-type)
+                                               member-type)
+                                           value)))
+             (serialize-simple-value (member-type value)
+               (ecase member-type
+                 (type:enum
+                  (error "Must not come here"))
+                 (type:timestamp
+                  (let ((format (get member-type :timestamp-format *timestamp-format*)))
+                    (cond
+                      ((string= format "date-time")
+                       (local-time:format-timestring nil (local-time:unix-to-timestamp value)
+                                                     :format '((:year 4) #\- (:month 2) #\- (:day 2) #\T (:hour 2) #\: (:min 2) #\: (:sec 2) :gmt-offset-or-z)
+                                                     :timezone local-time:+gmt-zone+))
+                      ((string= format "http-date")
+                       (local-time:format-timestring nil (local-time:unix-to-timestamp value)
+                                                     :format '(:short-weekday ", " (:day 2) #\Space :short-month #\Space (:year 4) #\Space (:hour 2) #\: (:min 2) #\: (:sec 2) #\Space "GMT")
+                                                     :timezone local-time:+gmt-zone+))
+                      ((string= format "epoch-seconds")
+                       value)
+                      (t
+                       (warn "Invalid timestamp format: ~A" format)
+                       value))))
+                 (type:document value)
+                 ((type:byte type:short type:integer type:big-integer type:long)
+                  (write-to-string value))
+                 ((type:float type:double type:big-decimal)
+                  (format nil "~F" value))
+                 (type:string
+                  (let ((v (util:to-string value member-type)))
+                    (if (and *quote-string*
+                             (position-if (lambda (char)
+                                            (or (char= #\, char)
+                                                (char= #\" char)))
+                                          v))
+                        (prin1-to-string v)
+                        v)))
+                 (type:boolean
+                  (util:to-string value member-type))))
+             (serialize (slot value)
+               (case (ensure-car (member-smithy-type slot))
+                 (type:list
+                  (let ((member-type (second (member-smithy-type slot))))
+                    (serialize-list member-type value)))
+                 (type:map
+                  (destructuring-bind (key-type value-type)
+                      (rest (member-smithy-type slot))
+                    (serialize-map key-type value-type value)))
+                 (type:enum
+                  (serialize-enum (member-target-type slot) value))
+                 (otherwise
+                  (let ((*timestamp-format* (or (member-timestamp-format slot)
+                                                *timestamp-format*)))
+                    (declare (special *timestamp-format*))
+                    (serialize-value (member-target-type slot) value))))))
+      (serialize slot value))))
+
 (defun http-query-values (interface)
-  (labels ((serialize-list (member-type values)
-             (map 'list
-                  (lambda (v)
-                    (serialize-value member-type v))
-                  values))
-           (serialize-value (member-type value)
-             (cond
-               ((eq (get member-type :smithy-type) 'type:enum)
-                (or (enum member-type value)
-                    value))
-               (t (util:to-string value member-type))))
-           (serialize (slot value)
-             (case (ensure-car (member-smithy-type slot))
-               (type:list (serialize-list (second (member-smithy-type slot)) value))
-               (type:map value)
-               (otherwise
-                (serialize-value (member-target-type slot) value)))))
-    (etypecase interface
-      (smithy-input
-       (let* ((slots (interface-slots (class-of interface)))
-              (http-query-params-slot (find-if (conjoin (lambda (slot)
-                                                          (typep slot 'input-member-class))
-                                                        #'input-member-http-query-params)
-                                               slots))
-              (http-query-slots (remove-if-not (conjoin (lambda (slot)
-                                                          (typep slot 'input-member-class))
-                                                        #'input-member-http-query)
-                                               slots)))
-         (append
-          (and http-query-params-slot
-               (when (slot-boundp interface (c2mop:slot-definition-name http-query-params-slot))
-                 (map->query-params
-                  (slot-value interface (c2mop:slot-definition-name http-query-params-slot)))))
-          (mappend (lambda (slot)
-                     (when (slot-boundp interface (c2mop:slot-definition-name slot))
-                       (let* ((value (slot-value interface (c2mop:slot-definition-name slot)))
-                              (value (serialize slot value)))
-                         (when value
-                           (typecase value
-                             ;; list is a list as map won't come here.
-                             (list
-                              (mapcar (lambda (v)
-                                        (cons
-                                         (input-member-http-query slot)
-                                         v))
-                                      value))
-                             (otherwise
-                              (list (cons
-                                     (input-member-http-query slot)
-                                     value))))))))
-                   http-query-slots))))
-      (smithy-structure nil))))
+  (etypecase interface
+    (smithy-input
+     (let* ((slots (interface-slots (class-of interface)))
+            (http-query-params-slot (find-if (conjoin (lambda (slot)
+                                                        (typep slot 'input-member-class))
+                                                      #'input-member-http-query-params)
+                                             slots))
+            (http-query-slots (remove-if-not (conjoin (lambda (slot)
+                                                        (typep slot 'input-member-class))
+                                                      #'input-member-http-query)
+                                             slots)))
+       (append
+        (and http-query-params-slot
+             (when (slot-boundp interface (c2mop:slot-definition-name http-query-params-slot))
+               (map->query-params
+                (slot-value interface (c2mop:slot-definition-name http-query-params-slot)))))
+        (mappend (lambda (slot)
+                   (when (slot-boundp interface (c2mop:slot-definition-name slot))
+                     (let* ((value (slot-value interface (c2mop:slot-definition-name slot)))
+                            (value (serialize-slot-value slot value)))
+                       (when value
+                         (typecase value
+                           ;; list is a list as map won't come here.
+                           (list
+                            (mapcar (lambda (v)
+                                      (cons
+                                       (input-member-http-query slot)
+                                       v))
+                                    value))
+                           (otherwise
+                            (list (cons
+                                   (input-member-http-query slot)
+                                   value))))))))
+                 http-query-slots))))
+    (smithy-structure nil)))
 
 (defun http-header-slots (interface)
   (let ((metaclass (etypecase interface
@@ -527,45 +591,14 @@ The map's values must be strings or lists of strings."
                                     (typep slot 'interface-member-class))
                                   (interface-slots metaclass)))))
 
-(defun serialize-header-value (slot value &optional type)
-  (let ((type (or type (member-smithy-type slot))))
-    (case (ensure-car type)
-      (type:boolean
-       (if value "true" "false"))
-      (type:timestamp
-       (let ((format (or (member-timestamp-format slot) "http-date")))
-         (cond
-           ((string= format "date-time")
-            (local-time:format-timestring nil (local-time:unix-to-timestamp value)
-                                          :format '((:year 4) #\- (:month 2) #\- (:day 2) #\T (:hour 2) #\: (:min 2) #\: (:sec 2) :gmt-offset-or-z)
-                                          :timezone local-time:+gmt-zone+))
-           ((string= format "http-date")
-            (local-time:format-timestring nil (local-time:unix-to-timestamp value)
-                                          :format '(:short-weekday ", " (:day 2) #\Space :short-month #\Space (:year 4) #\Space (:hour 2) #\: (:min 2) #\: (:sec 2) #\Space "GMT")
-                                          :timezone local-time:+gmt-zone+))
-           ((string= format "epoch-seconds")
-            value)
-           (t
-            (warn "Invalid timestamp format: ~A" format)
-            value))))
-      (type:enum (or (enum-value (member-target-type slot) value)
-                     (progn
-                       (warn "Invalid enum for ~A: ~S" (member-target-type slot) value)
-                       value)))
-      (type:list
-       (format nil "~{~A~^, ~}"
-               (map 'list (lambda (v)
-                            (serialize-header-value slot v (second type)))
-                    value)))
-      (type:string
-       (if (position-if (lambda (char)
-                          (or (char= #\, char)
-                              (char= #\" char)))
-                        value)
-           (prin1-to-string value)
-           value))
-      (otherwise
-       (util:to-string value type)))))
+(defun serialize-header-value (slot value)
+  (let ((value (serialize-slot-value slot value)))
+    (etypecase value
+      (string value)
+      (integer (write-to-string value))
+      (float (format nil "~F" value))
+      (vector
+       (format nil "~{~A~^, ~}" (coerce value 'list))))))
 
 (defun http-header-values (interface)
   (etypecase interface
