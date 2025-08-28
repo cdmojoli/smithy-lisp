@@ -147,9 +147,9 @@
 (define-serialize-rule ((json json) shape:smithy-union) (value)
   (loop for slot in (shape:structure-slots (class-of value))
         when (slot-boundp value (c2mop:slot-definition-name slot))
-          do (return (list (serialize-json-member-slot json
-                                                       value
-                                                       slot)))))
+          do (return (serialize-json-member-slot json
+                                                 value
+                                                 slot))))
 
 (defmethod additional-headers ((json json) service operation input)
   (declare (ignore service operation input))
