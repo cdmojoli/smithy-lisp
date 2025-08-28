@@ -122,8 +122,9 @@
                (make-xml-list xml-tag-name
                               (map 'list (lambda (member)
                                            (serialize-data-as xml
-                                                              (or (get member-type :smithy-type)
-                                                                  member-type)
+                                                              (ensure-car
+                                                               (or (get member-type :smithy-type)
+                                                                   member-type))
                                                               member
                                                               member-type))
                                    (slot-value structure (c2mop:slot-definition-name slot)))
@@ -133,20 +134,28 @@
                                                    "member")
                               :flattened-p (shape:member-xml-flattened-p slot))))
             (type:map
-             (make-xml-map xml-tag-name
-                           (mapcar (lambda (entry)
-                                     (cons (car entry)
-                                           (serialize-data-as xml
-                                                              (shape:member-target-type slot)
-                                                              (cdr entry))))
-                                   (slot-value structure (c2mop:slot-definition-name slot)))
-                           :key-xml-name (or (get (shape:member-target-type slot) :key-xml-name)
-                                             "key")
-                           :value-xml-name (or (get (shape:member-target-type slot) :value-xml-name)
-                                               "value")
-                           :namespace uri
-                           :prefix prefix
-                           :flattened-p (shape:member-xml-flattened-p slot)))
+             (destructuring-bind (key-type value-type)
+                 (rest smithy-type)
+               (make-xml-map xml-tag-name
+                             (mapcar (lambda (entry)
+                                       (cons (serialize-data-as xml
+                                                                (ensure-car (or (get key-type :smithy-type)
+                                                                                key-type))
+                                                                (car entry)
+                                                                key-type)
+                                             (serialize-data-as xml
+                                                                (ensure-car (or (get value-type :smithy-type)
+                                                                                value-type))
+                                                                (cdr entry)
+                                                                value-type)))
+                                     (slot-value structure (c2mop:slot-definition-name slot)))
+                             :key-xml-name (or (get (shape:member-target-type slot) :key-xml-name)
+                                               "key")
+                             :value-xml-name (or (get (shape:member-target-type slot) :value-xml-name)
+                                                 "value")
+                             :namespace uri
+                             :prefix prefix
+                             :flattened-p (shape:member-xml-flattened-p slot))))
             ((shape:smithy-structure shape:smithy-union)
              (make-xml-structure xml-tag-name
                                  (serialize-data-as xml
