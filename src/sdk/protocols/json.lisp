@@ -86,9 +86,23 @@
            (serialize-data-as json (ensure-car smithy-type) v member-type))
          value)))
 
-(define-serialize-rule (json type:map) (value)
-  (check-type value list)
-  value)
+(defmethod serialize-data-as ((json json) (smithy-type (eql 'type:map)) value &optional subtype)
+  (destructuring-bind (key-type value-type)
+      (rest (or (get subtype :smithy-type)
+                subtype))
+    (mapcar (lambda (kv)
+              (cons
+               (serialize-data-as json
+                                  (ensure-car (or (get key-type :smithy-type)
+                                                  key-type))
+                                  (car kv)
+                                  key-type)
+               (serialize-data-as json
+                                  (ensure-car (or (get value-type :smithy-type)
+                                                  value-type))
+                                  (cdr kv)
+                                  value-type)))
+            value)))
 
 (define-serialize-rule (json type:enum) (value subtype)
   (or (shape:enum-value subtype value)
