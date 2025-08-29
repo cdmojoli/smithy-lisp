@@ -96,11 +96,29 @@
   (check-type value float)
   (format nil "~F" value))
 
-(define-serialize-rule (xml type:timestamp) (value)
-  (etypecase value
-    ((integer 0) (local-time:format-rfc3339-timestring nil (local-time:unix-to-timestamp value)))
-    (local-time:timestamp (local-time:format-rfc3339-timestring nil value))
-    (string value)))
+(defparameter *timestamp-format* "date-time")
+
+(define-serialize-rule (xml type:timestamp) (value subtype)
+  (let ((timestamp
+          (etypecase value
+            ((integer 0)
+             (local-time:unix-to-timestamp value))
+            (local-time:timestamp
+             value)
+            (string (local-time:parse-timestring value))))
+        (format
+          (or (get subtype :timestamp-format) *timestamp-format*)))
+    (cond
+      ((string= format "date-time")
+       (local-time:format-timestring nil timestamp
+                                     :format '((:year 4) #\- (:month 2) #\- (:day 2) #\T (:hour 2) #\: (:min 2) #\: (:sec 2) :gmt-offset-or-z)
+                                     :timezone local-time:+gmt-zone+))
+      ((string= format "http-date")
+       (local-time:format-timestring nil timestamp
+                                     :format '(:short-weekday ", " (:day 2) #\Space :short-month #\Space (:year 4) #\Space (:hour 2) #\: (:min 2) #\: (:sec 2) #\Space "GMT")
+                                     :timezone local-time:+gmt-zone+))
+      ((string= format "epoch-seconds")
+       (local-time:timestamp-to-unix timestamp)))))
 
 (define-serialize-rule (xml type:document) (value)
   value)
@@ -132,7 +150,9 @@
   (when (and (slot-boundp structure (c2mop:slot-definition-name slot))
              (not (shape:member-xml-attribute-p slot)))
     (let ((xml-tag-name (or (shape:member-xml-name slot)
-                            (shape:member-name slot))))
+                            (shape:member-name slot)))
+          (*timestamp-format* (or (shape:member-timestamp-format slot)
+                                  *timestamp-format*)))
       (destructuring-bind (&key uri prefix) (shape:member-xml-namespace slot)
         (let ((smithy-type (shape:member-smithy-type slot)))
           (case (ensure-car smithy-type)
