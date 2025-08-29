@@ -136,10 +136,14 @@
       (cond
         ((<= 200 status 299)
          (when (operation:operation-output operation)
-           (let* ((output-class-name (operation:operation-output operation))
-                  (output-class (find-class output-class-name)))
-             (append (deserialize-output-headers protocol output-class headers)
-                     (deserialize-output-payload protocol output-class parsed-payload)))))
+           (cond
+             ((streamp parsed-payload)
+              parsed-payload)
+             (t
+              (let* ((output-class-name (operation:operation-output operation))
+                     (output-class (find-class output-class-name)))
+                (append (deserialize-output-headers protocol output-class headers)
+                        (deserialize-output-payload protocol output-class parsed-payload)))))))
         (t
          (let* ((error-class-name (find-error-shape protocol operation status headers parsed-payload))
                 (error-shape-class-name (and error-class-name
