@@ -107,7 +107,7 @@
                         (shape:http-query-values input))
          :headers (append headers
                           (and payload
-                               `((:content-length . ,(length payload))
+                               `((:content-length . ,(write-to-string (length payload)))
                                  ,@(and (or (operation:operation-checksum-required operation)
                                             (operation:operation-request-checksum-required operation))
                                         `((:content-md5 . ,(checksum:content-md5 payload)))))))
