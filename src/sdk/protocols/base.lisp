@@ -163,11 +163,11 @@
 ~S
 
 === Body ===
-~A"
+~S"
                      (operation:operation-name operation)
                      status
                      (hash-table-alist headers)
-                     payload)))))))))
+                     parsed-payload)))))))))
 
 (defun ensure-service-protocol (service)
   (or (service:service-protocol service)

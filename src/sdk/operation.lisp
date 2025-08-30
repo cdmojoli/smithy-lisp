@@ -90,7 +90,7 @@
           (mapcar (lambda (error)
                     (unless (get error :error-shape)
                       (error "~S isn't defined or not an error shape." error))
-                    (cons (shape:error-code (find-class (get error :error-shape)))
+                    (cons (first (shape:error-code (find-class (get error :error-shape))))
                           error))
                   errors))))
 
