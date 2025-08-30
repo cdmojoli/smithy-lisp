@@ -10,8 +10,11 @@
    (#:util #:smithy/utils)
    (#:spec #:smithy/spec)
    (#:sdk #:smithy/sdk))
-  (:export #:codegen-shape))
+  (:export #:codegen-shape
+           #:*default-error-condition*))
 (in-package #:smithy/codegen)
+
+(defvar *default-error-condition* nil)
 
 (defun convert-xml-namespace-trait (namespace)
   `(:uri ,(trait:xml-namespace-uri namespace)
@@ -160,6 +163,9 @@
                                      ((equal (trait:error shape) "server") 500)
                                      ((equal (trait:error shape) "client") 400)
                                      (t (error "Can't determine the response error code")))))))
+        ,@(and (trait:error shape)
+               *default-error-condition*
+               `((:base-class ,*default-error-condition*)))
         ,@(and (trait:xml-name shape)
                `((:xml-name ,(trait:xml-name shape))))
         ,@(and (trait:xml-namespace shape)

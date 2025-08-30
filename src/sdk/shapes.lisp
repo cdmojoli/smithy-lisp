@@ -326,33 +326,41 @@
   'error-member-class)
 
 (defmacro define-error (name superclasses direct-slots &rest options)
-  `(eval-when (:compile-toplevel :load-toplevel :execute)
-     (setf (get ',name :smithy-type) 'smithy-error)
-     (setf (get ',name :error-shape) ',(symbolicate :% name))
-     (defclass ,(symbolicate :% name) (,@(mapcar (lambda (class)
-                                                   (symbolicate :% class))
-                                                 superclasses)
-                                       smithy-error)
-       ,direct-slots
-       (:metaclass smithy-error-metaclass)
-       (:condition-class ,name)
-       ,@options)
-     ;; TODO: Define a common error class for each service, and inherit it.
-     (define-condition ,name (,@superclasses)
-       (,@(mapcar (lambda (slot-definition)
-                    (let ((slot-name (car slot-definition)))
-                      `(,slot-name :initarg ,(make-keyword slot-name))))
-                  direct-slots)))))
+  (let ((base-class (cdr (find :base-class options :key #'car))))
+    `(eval-when (:compile-toplevel :load-toplevel :execute)
+       (setf (get ',name :smithy-type) 'smithy-error)
+       (setf (get ',name :error-shape) ',(symbolicate :% name))
+       (defclass ,(symbolicate :% name) (,@(mapcar (lambda (class)
+                                                     (symbolicate :% class))
+                                                   superclasses)
+                                         smithy-error)
+         ,direct-slots
+         (:metaclass smithy-error-metaclass)
+         (:condition-class ,name)
+         ,@(remove :base-class options :key #'car))
+       (define-condition ,name (,@superclasses ,@base-class)
+         (,@(mapcar (lambda (slot-definition)
+                      (let ((slot-name (car slot-definition)))
+                        `(,slot-name :initarg ,(make-keyword slot-name))))
+                    direct-slots))))))
 
-(defun make-error-condition (smithy-error)
-  (check-type smithy-error smithy-error)
-  (apply #'make-condition (error-condition-class smithy-error)
+(defun make-error-condition (error-class params &key status headers body operation-name)
+  (apply #'make-condition (first (error-condition-class error-class))
+         :%operation-name operation-name
+         :%body body
+         :%headers headers
+         :%status status
          (mappend (lambda (slot)
-                    (when (slot-boundp smithy-error (c2mop:slot-definition-name slot))
-                      (list
-                       (first (c2mop:slot-definition-initargs slot))
-                       (slot-value smithy-error (c2mop:slot-definition-name slot)))))
-                  (interface-slots (class-of smithy-error)))))
+                    (assert (member-name slot))
+                    (let ((value (or (assoc-utils:aget params (member-name slot))
+                                     (and (consp body)
+                                          (ignore-errors
+                                           (cdr (assoc (member-name slot) body :test 'equalp)))))))
+                      (when value
+                        (list
+                         (first (c2mop:slot-definition-initargs slot))
+                         value))))
+                  (interface-slots error-class))))
 
 (defclass smithy-union (smithy-structure) ())
 

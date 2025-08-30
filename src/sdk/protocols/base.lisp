@@ -154,8 +154,13 @@
              (error-shape-class
               (error
                (shape:make-error-condition
+                error-shape-class
                 (append (deserialize-output-headers protocol error-shape-class headers)
-                        (deserialize-output-payload protocol error-shape-class parsed-payload)))))
+                        (deserialize-output-payload protocol error-shape-class parsed-payload))
+                :operation-name (operation:operation-shape-name operation)
+                :status status
+                :headers headers
+                :body parsed-payload)))
              (t
               (error "Error returned for ~A (Code: ~A)
 

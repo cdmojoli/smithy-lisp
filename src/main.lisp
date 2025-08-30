@@ -1,7 +1,8 @@
 (defpackage #:smithy
   (:use #:cl)
   (:import-from #:alexandria
-                #:compose)
+                #:compose
+                #:symbolicate)
   (:local-nicknames
    (#:spec #:smithy/spec)
    (#:codegen #:smithy/codegen)
@@ -42,7 +43,7 @@
                  (shape:operation 5)
                  (otherwise 1)))))
 
-(defun codegen-from-json (json-file &key package-name use (output *standard-output*) test)
+(defun codegen-from-json (json-file &key package-name base-error-name service-error-name use (output *standard-output*) test)
   (let* ((spec (read-aws-model json-file :test test))
          (spec:*spec* spec)
          (*print-case* :downcase))
@@ -68,22 +69,32 @@
                                                (let ((shape (second spec)))
                                                  (and (typep shape 'shape:structure)
                                                       (or (trait:input shape)
-                                                          (trait:output shape)
-                                                          (trait:error shape)))))
-                                             spec)))))
+                                                          (trait:output shape)))))
+                                             spec))
+                                  ,@(and service-error-name
+                                         `(,(make-symbol (string-upcase service-error-name)))))))
                (fresh-line)
                (prin1 `(cl:in-package ,package-name))
                (fresh-line))
-             (mapc #'(lambda (shape-spec)
-                       (terpri)
-                       (prin1 (codegen:codegen-shape (first shape-spec) (second shape-spec)))
-                       (fresh-line))
-                   (sort-shape-specs spec)))
+             (when service-error-name
+               (terpri)
+               (prin1
+                `(define-condition ,(intern service-error-name) ,(and base-error-name
+                                                                  (list base-error-name)) ()))
+               (fresh-line))
+             (let ((codegen:*default-error-condition*
+                     (and service-error-name
+                          (intern service-error-name))))
+               (mapc #'(lambda (shape-spec)
+                         (terpri)
+                         (prin1 (codegen:codegen-shape (first shape-spec) (second shape-spec)))
+                         (fresh-line))
+                     (sort-shape-specs spec))))
         (delete-package tmp-package)
         (when (pathnamep output)
           (close output-stream))))))
 
-(defun codegen (models-dir output-dir &key services prefix)
+(defun codegen (models-dir output-dir &key services prefix base-error-name)
   (check-type output-dir pathname)
   (let ((output-dir (uiop:ensure-directory-pathname output-dir)))
     (ensure-directories-exist output-dir)
@@ -94,6 +105,8 @@
                                                 :type "lisp")))
                 (codegen-from-json json-file
                                    :package-name (format nil "~@[~A~]~A" prefix service)
-                                   :output output-file))))
+                                   :output output-file
+                                   :base-error-name base-error-name
+                                   :service-error-name (format nil "~:@(~A~)-~A" service '#:error)))))
           (aws-models models-dir services)))
   (values))
