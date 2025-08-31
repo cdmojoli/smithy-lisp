@@ -1,4 +1,7 @@
 (defsystem "smithy"
+  :author "Eitaro Fukamachi"
+  :license "MIT"
+  :version "0.1.0"
   :depends-on ("smithy/sdk"
                "smithy/utils"
                "alexandria"
