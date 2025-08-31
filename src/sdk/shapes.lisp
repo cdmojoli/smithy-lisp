@@ -384,6 +384,8 @@
   (typecase value
     (smithy-structure
      (first (slot-value (class-of value) 'xml-name)))
+    (smithy-structure-metaclass
+     (first (slot-value value 'xml-name)))
     (otherwise
      (get (type-of value) :xml-name))))
 
