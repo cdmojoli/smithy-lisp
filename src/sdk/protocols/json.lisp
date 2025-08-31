@@ -11,7 +11,6 @@
                 #:deserialize-output-payload)
   (:import-from #:alexandria
                 #:mappend
-                #:starts-with-subseq
                 #:ensure-car)
   (:local-nicknames
    (#:json #:smithy/json)
@@ -157,7 +156,7 @@
 
 (defmethod encode-payload ((json json) content-type payload)
   (cond
-    ((equal content-type "application/json")
+    ((ppcre:scan "(?i)^application/json(?:\\s|;|$)" content-type)
      (json:encode payload))
     (content-type
      (or payload ""))

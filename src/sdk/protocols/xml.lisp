@@ -14,13 +14,15 @@
                 #:ensure-car
                 #:starts-with-subseq
                 #:alist-hash-table)
+  (:import-from #:cl-ppcre)
   (:local-nicknames
    (#:shape #:smithy/sdk/shapes)
    (#:type #:smithy/sdk/smithy-types))
   (:export #:xml
            #:xml-tag
            #:xml-tag-name
-           #:xml-tag-body))
+           #:xml-tag-body
+           #:deserialize-payload-as-xml))
 (in-package #:smithy/sdk/protocols/xml)
 
 (defclass xml (protocol) ())
@@ -372,7 +374,7 @@
              (with-output-to-string (*standard-output*)
                (plump:serialize root))))
           (content-type
-           (or payload ""))
+           payload)
           (t
            nil))))))
 
@@ -412,8 +414,7 @@
 (defmethod decode-payload ((xml xml) content-type payload)
   (cond
     ((or (null content-type)
-         (equal content-type "application/xml")
-         (equal content-type "text/xml"))
+         (ppcre:scan "(?i)^(?:application|text)/xml(?:\\s|;|$)" content-type))
      (parse-payload-as-xml
       (etypecase payload
         ((vector (unsigned-byte 8))
@@ -489,7 +490,7 @@
                           :namespace uri
                           :prefix prefix))))
 
-(defmethod deserialize-output-payload ((xml xml) output-class payload)
+(defun deserialize-payload-as-xml (output-class payload)
   (labels ((make-object-initarg-with-slot (slot values)
              (let ((xml-tag-name (or (shape:member-xml-name slot)
                                      (shape:member-name slot))))
@@ -609,3 +610,6 @@
                 (make-object-initarg-with-slot slots payload)))))
     (make-object-initargs (shape:http-payload-slots output-class)
                           payload)))
+
+(defmethod deserialize-output-payload ((xml xml) output-class payload)
+  (deserialize-payload-as-xml output-class payload))
