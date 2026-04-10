@@ -129,23 +129,24 @@
 
 (defgeneric parse-response (protocol operation response)
   (:method (protocol operation response)
-    (let* ((status (http:response-status response))
-           (headers (http:response-headers response))
-           (payload (http:response-payload response))
-           (parsed-payload (decode-payload protocol (gethash "content-type" headers) payload)))
+    (let ((status (http:response-status response))
+          (headers (http:response-headers response))
+          (payload (http:response-payload response)))
       (cond
         ((<= 200 status 299)
          (when (operation:operation-output operation)
-           (cond
-             ((streamp parsed-payload)
-              parsed-payload)
-             (t
-              (let* ((output-class-name (operation:operation-output operation))
-                     (output-class (find-class output-class-name)))
-                (append (deserialize-output-headers protocol output-class headers)
-                        (deserialize-output-payload protocol output-class parsed-payload)))))))
+           (let ((parsed-payload (decode-payload protocol (gethash "content-type" headers) payload)))
+             (cond
+               ((streamp parsed-payload)
+                parsed-payload)
+               (t
+                (let* ((output-class-name (operation:operation-output operation))
+                       (output-class (find-class output-class-name)))
+                  (append (deserialize-output-headers protocol output-class headers)
+                          (deserialize-output-payload protocol output-class parsed-payload))))))))
         (t
-         (let* ((error-class-name (find-error-shape protocol operation status headers parsed-payload))
+         (let* ((parsed-payload (decode-payload protocol (gethash "content-type" headers) payload))
+                (error-class-name (find-error-shape protocol operation status headers parsed-payload))
                 (error-shape-class-name (and error-class-name
                                              (get error-class-name :error-shape)))
                 (error-shape-class (and error-shape-class-name
@@ -227,7 +228,7 @@
                    (cons
                     (shape:member-name slot)
                     (gethash (string-downcase (shape:member-http-header slot)) headers)))
-                  header-slots))
+                 header-slots))
         (t
          ;; Make an alist as a map
          (let* ((header-prefix-slot header-slots)
