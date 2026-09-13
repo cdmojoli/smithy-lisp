@@ -528,9 +528,10 @@
                                            value))
                                   values))
                             (t
-                             (map nil (lambda (value)
-                                        (string-trim '(#\Space #\Newline #\Return #\Tab)
-                                                     (xml-tag-body value)))
+                             (map 'list (lambda (value)
+                                          (string-trim '(#\Space #\Newline #\Return #\Tab)
+                                                       (format nil "~{~A~}"
+                                                               (xml-tag-body value))))
                                   values)))))
                        (type:map
                         (destructuring-bind (smithy-map key-type element-type)
