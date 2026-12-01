@@ -154,6 +154,12 @@
   (declare (ignore service operation input))
   '((:content-type . "application/json")))
 
+(defmethod encode-payload :around ((json json) content-type payload)
+  ;; Convert JSON payloads from strings to (ARRAY (UNSIGNED-BYTE 8))
+  ;; to ensure content-length counts number of bytes (and not number
+  ;; of characters).
+  (babel:string-to-octets (call-next-method) :encoding :utf-8))
+
 (defmethod encode-payload ((json json) content-type payload)
   (cond
     ((ppcre:scan "(?i)^application/json(?:\\s|;|$)" content-type)
